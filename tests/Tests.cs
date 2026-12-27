@@ -42,6 +42,7 @@ static partial class Tests
         if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any()) { Console.WriteLine("Give an empty folder"); return 2; }
         // (needs nothing in the registry, so it can run beside the others)
         if (args.Length > 1 && args[1] == "languages") { try { LanguageTests(root); } catch (Exception e) { Console.WriteLine(e); bad++; } Console.WriteLine(bad == 0 ? "All passed" : $"{bad} FAILED"); return bad == 0 ? 0 : 1; }
+        if (args.Length > 1 && args[1] == "shortcuts") { try { ShortcutTests(root); } catch (Exception e) { Console.WriteLine(e); bad++; } Console.WriteLine(bad == 0 ? "All passed" : $"{bad} FAILED"); return bad == 0 ? 0 : 1; }
         const string key = @"Software\PlexBackupTest";
         Env.Data = Path.Combine(root, "app");
         Stereo.KeptBase = Path.Combine(root, "top of the drive");      // (kept originals stay in the test's own folder)
@@ -54,7 +55,7 @@ static partial class Tests
         Env.StormAmpFolder = "none";
         using (var k = Registry.CurrentUser.CreateSubKey(Env.PlexKey)) { k.SetValue("FriendlyName", "Stand-in"); k.SetValue("PlexOnlineToken", "not-a-real-token"); }
         using (var k = Registry.CurrentUser.CreateSubKey(Env.StormAmpKey)) k.SetValue("KeepPlexRunning", 1, RegistryValueKind.DWord);
-        try { if (args.Length > 1 && args[1] == "playlists") RestoringPlaylists(root); else if (args.Length > 1 && args[1] == "stereo") StereoTests(root, args.Length > 2 ? args[2] : null); else if (args.Length > 1 && args[1] == "keep") { MakePlex(root); KeepingPlex(); Plex.Stop(); } else if (args.Length > 1 && args[1] == "fixes") Fixes(root); else if (args.Length > 1 && args[1] == "updates") UpdateTests(root); else { LanguageTests(Path.Combine(root, "languages")); All(root); Fixes(Path.Combine(root, "fixes")); UpdateTests(Path.Combine(root, "updates")); } }
+        try { if (args.Length > 1 && args[1] == "playlists") RestoringPlaylists(root); else if (args.Length > 1 && args[1] == "stereo") StereoTests(root, args.Length > 2 ? args[2] : null); else if (args.Length > 1 && args[1] == "keep") { MakePlex(root); KeepingPlex(); Plex.Stop(); } else if (args.Length > 1 && args[1] == "fixes") Fixes(root); else if (args.Length > 1 && args[1] == "updates") UpdateTests(root); else { LanguageTests(Path.Combine(root, "languages")); ShortcutTests(Path.Combine(root, "shortcuts")); All(root); Fixes(Path.Combine(root, "fixes")); UpdateTests(Path.Combine(root, "updates")); } }
         catch (Exception e) { Console.WriteLine(e); bad++; }
         finally
         {

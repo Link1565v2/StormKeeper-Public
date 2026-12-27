@@ -128,7 +128,8 @@ running anywhere else on the PC. Where StormAmp is doing it (its tray icon or it
   every backup fails, and says so, until you delete one yourself (Backups tab, Delete, or Clean Up Now on Windows).
 - **A backup that was missed** while the computer was off (or, on Windows, signed out) runs when it's next on; one that fails is tried
   again after 1 hour, then 4.
-- **Dark or light** follows the computer's own setting: Windows' for apps, or the browser's.
+- **Dark or light** follows the computer's own setting: Windows' for apps, or the browser's. On Windows, StormKeeper's shortcuts in the
+  Start menu and on the desktop have a black castle while Windows is light (changed while StormKeeper runs), unless you chose their icon.
 
 ### On Windows
 
@@ -229,6 +230,7 @@ Releases are built on Windows, for every system. Building needs the .NET 10 SDK.
   safe**: without it no installed copy would take another update. Without the key there's no release.
 - `tools\make_brand.ps1` draws the icon and everything in `branding`, to go with StormAmp's.
 - `Tests.exe <new empty folder> languages` runs just the tests of languages and their kinds.
+- `Tests.exe <new empty folder> shortcuts` runs just the tests of the shortcuts' icons.
 - `Tests.exe <new empty folder> stereo [folder of copies]` runs just the stereo tests (and does each copy, in place).
 - Tests: `dotnet run -c Release --project tests -- <a new, empty folder>` (about 5 minutes). They use a stand-in Plex and
   never touch the real one's data, its registry key or StormAmp's. They do run the real Plex's own `Plex SQLite.exe`, on

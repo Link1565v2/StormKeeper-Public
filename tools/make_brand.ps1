@@ -95,7 +95,7 @@ Banner 1280 640 330 124 'stormkeeper-social.png'
 # The small ones, up to 48 dots, are just the castle and the bolt, as large as they'll go, with nothing behind them (as StormDock's
 # are). The castle's straight edges are put on whole dots, so they're sharp, and the gap round the bolt is
 # see-through and as wide as StormDock's: wider than in the svg, and more so in the tiniest.
-# $edge: a thin dark line round it, so the white castle shows on a light background too; on a dark one it can't be seen.
+# $edge: a thin line round it in the opposite colour, so it shows on the other background too; on its own it can't be seen.
 Add-Type -AssemblyName PresentationCore, WindowsBase
 $paths = @{}; ([xml](Get-Content "$out\stormkeeper-mark.svg" -Raw)).svg.path | ForEach-Object { $paths[$_.id] = $_.d }
 function Fit($v, $from, $to) { for ($i = 1; $i -lt $from.Count - 1 -and $v -gt $from[$i]; $i++) { }; $to[$i - 1] + ($v - $from[$i - 1]) * ($to[$i] - $to[$i - 1]) / ($from[$i] - $from[$i - 1]) }
@@ -118,7 +118,7 @@ function Small($size, $colour, [switch]$edge) {
     $gap = $size * $(if ($size -le 24) { .068 } else { .043 }); $around = Wider $b $gap
     $c = [Windows.Media.CombinedGeometry]::new('Exclude', (Lines 'castle' $x $toX $y $toY), $around)
     $v = [Windows.Media.DrawingVisual]::new(); $d = $v.RenderOpen()
-    if ($edge) { $d.DrawGeometry((Paint $ink), $null, [Windows.Media.CombinedGeometry]::new('Exclude', (Wider $c $in), (Wider $b ($gap + .7)))) }      # (a little short of the gap, or a grey line shows in it)
+    if ($edge) { $d.DrawGeometry((Paint $(if ($colour -eq $ink) { $white } else { $ink })), $null, [Windows.Media.CombinedGeometry]::new('Exclude', (Wider $c $in), (Wider $b ($gap + .7)))) }      # (a little short of the gap, or a grey line shows in it)
     $d.DrawGeometry((Paint $colour), $null, $c); $d.DrawGeometry((Paint $orange), $null, $b); $d.Close()
     $t = [Windows.Media.Imaging.RenderTargetBitmap]::new($size, $size, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $t.Render($v)
     $e = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($t))
@@ -134,9 +134,11 @@ function SaveIcon($name, $sizes, $draw) {
     foreach ($p in $pngs) { $w.Write([byte[]]$p) }
     [IO.File]::WriteAllBytes("$root\src\$name", $o.ToArray())
 }
-# app.ico is the program's own, seen on any background; the other two are for the tray and the window, which know what's behind them
+# app.ico is the program's own, seen on any background, and light.ico the one its shortcuts have while Windows is light
+# (src\Shortcuts.cs), which goes beside the program; the other two are for the tray and the window, which know what's behind them
 # (src\AppIcon.cs): a white castle for dark, a black one for light.
 SaveIcon 'app.ico' (16, 20, 24, 28, 32, 40, 48, 64, 128, 256) { param($s) $(if ($s -le 48) { Small $s $white -edge } else { Large $s }) }
+SaveIcon 'light.ico' (16, 20, 24, 28, 32, 40, 48, 64, 128, 256) { param($s) $(if ($s -le 48) { Small $s $ink -edge } else { Large $s }) }
 $all = 16, 20, 24, 28, 32, 36, 40, 48, 56, 64
 SaveIcon 'small.ico' $all { param($s) Small $s $white }
 SaveIcon 'small-dark.ico' $all { param($s) Small $s $ink }

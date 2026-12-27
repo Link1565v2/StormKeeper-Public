@@ -72,6 +72,8 @@ Name: "startup"; Description: "Start StormKeeper with Windows (in the tray)"
 [Files]
 ; (first, as Setup takes it out before the rest, to close one that's running)
 Source: "dist\StormKeeper.exe"; DestDir: "{app}"; Flags: ignoreversion
+; (the shortcuts' icon while Windows is light: src\Shortcuts.cs)
+Source: "src\light.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\matching\*"; DestDir: "{app}\matching"; Flags: ignoreversion recursesubdirs
 ; (for Stereo Sound. No task of its own: 1.13.0 updates itself with /MERGETASKS="!ffmpeg", which would leave it out)
 Source: "dist\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion

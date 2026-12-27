@@ -38,6 +38,7 @@ static class AppIcon
     static (string, int) trayIs;
     static (string, int, string, int) windowIs;
     static Icon title, taskbar;
+    static bool? shortcutsAre;
 
     /// <summary>The window's: one for its title bar, one for its button on the taskbar.</summary>
     public static void On(Form f)
@@ -70,6 +71,10 @@ static class AppIcon
             old?.Dispose();
         }
         Dress(false);
+        bool dark = DarkTaskbar || SystemInformation.HighContrast;
+        if (dark == shortcutsAre) return;
+        shortcutsAre = dark;
+        Shortcuts.Follow(dark);
     }
 
     static void Dress(bool again)
