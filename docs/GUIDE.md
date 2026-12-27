@@ -2,25 +2,34 @@
 
 # StormKeeper for Plex Media Server: The Full Guide
 
-New here? [Get started](../README.md) is the short version. For Linux, see [StormKeeper on Linux](../linux/README.md).
-This guide is about the Windows version, for a Plex that's installed on Windows. If Plex is in Docker, also on Windows, use [the Docker version](../linux/README.md#plex-in-docker). Found a problem in either? Please [report it](https://github.com/Link1565v2/StormKeeper-Public/issues).
+New here? [Get started](../README.md#get-started) is the short version.
 
-A small Windows tray app that runs beside Plex Media Server. It backs Plex up on a schedule, with no Task Scheduler or
-scripts to set up, adds clear-voiced stereo sound to films and episodes, and can keep Plex running. It works with
-[StormAmp](https://github.com/Link1565v2/StormAmp-Public) when that's installed too, but doesn't need it.
+StormKeeper runs beside Plex Media Server. It backs Plex up on a schedule, with no scripts to set up, and adds clear-voiced stereo
+sound to films and episodes. There are two versions, made from the same code:
 
-It was called Plex Server Extension until 1.13.0; the new setup updates that one in place. It isn't made by, or connected
-with, Plex: "Plex" is Plex, Inc.'s trademark, used here only to say what the app works with.
+- **On Windows**, for a Plex that's installed there, it's an app in the tray. It can also restore backups, keep Plex running and update itself.
+- **On Linux and in Docker**, it's a page in your browser. Use the installed one for a Plex that's installed, and the Docker one for a
+  Plex in Docker, also on Windows. Installing it, its settings and its permissions are in [StormKeeper on Linux and in Docker](../linux/README.md).
 
-![The Status tab: each kind of backup, when it last ran and when it runs next](screenshots/status.png)
+What's here is true of both, unless it says **Windows only** or otherwise. Found a problem in either? Please [report it](https://github.com/Link1565v2/StormKeeper-Public/issues).
+
+It isn't made by, or connected with, Plex: "Plex" is Plex, Inc.'s trademark, used here only to say what the app works with.
+
+| Windows | Linux and Docker |
+|---|---|
+| ![The Windows app's Status tab: each kind of backup, when it last ran and when it runs next](screenshots/status.png) | ![The same Status tab as a web page, on Linux](screenshots/status-linux.png) |
+
+The other pictures here are of the Windows app. The page has the same tabs, but for Jobs: what's running is on its Status tab.
 
 ## Backups
 
 | Backup | What's in it | To start with |
 |---|---|---|
-| Everything | Plex's whole data folder and its registry settings | First Tuesday of the month, 5 am, newest 4 kept |
-| Databases | Libraries, watch history, playlists (and the registry settings) | Every Sunday, 5 am, newest 8 kept |
-| Playlists | Each playlist as a CSV and an M3U8 file, or just one of those | Every day, 4 am, newest 30 kept, **only without StormAmp** |
+| Everything | Plex's whole data folder and its settings | First Tuesday of the month, 5 am, newest 4 kept |
+| Databases | Libraries, watch history, playlists (and Plex's settings) | Every Sunday, 5 am, newest 8 kept |
+| Playlists | Each playlist as a CSV and an M3U8 file, or just one of those | Every day, 4 am, newest 30 kept, on Windows **only without [StormAmp](#stormamp)** |
+
+Plex's settings are in the registry on Windows, and in `Preferences.xml` on Linux. Both include your Plex sign-in, so keep the folder private.
 
 ![The Backups tab: every backup in the folder, its size and how it went](screenshots/backups.png)
 
@@ -35,14 +44,14 @@ due, the next scheduled backups and night of stereo sound, and the next files in
 
 Films and episodes whose sound is surround get one more track: stereo, with the voices at full, everything else turned
 down (30% to start with) and an even loudness. It's made by [FFmpeg](https://ffmpeg.org), which comes with
-StormKeeper; to use another copy, choose its folder.
-Off until it's turned on.
+StormKeeper on Windows (to use another copy, choose its folder) and in Docker; on Linux, the installer offers to install it.
+Off until it's turned on. On Linux and in Docker, you also say [which folders it may change films in](../linux/README.md#stereo-sound).
 
 ![The Stereo Sound tab: how many are done and to do, the hours it runs, which libraries, and the sound settings](screenshots/stereo-sound.png)
 
 - **Which tracks.** The one that plays first, if it's surround; and your language, if it's there only in surround.
-- **Your language.** A new install starts with the one Windows is shown in (English, if that isn't in the list), and any of
-  about 50 can be chosen. (On Linux it's the server's.) One set up before there was a choice stays with English.
+- **Your language.** A new install starts with the computer's own: the one Windows is shown in, or the Linux server's (English, if that
+  isn't known or isn't in the list). Any of about 50 can be chosen. One set up before there was a choice stays with English.
 - **Kinds of a language.** Spanish, Portuguese, French, Chinese and Dutch can be chosen by kind: Spain or Latin America,
   Portugal or Brazil, France or Canada, Mandarin or Cantonese, Netherlands or Belgium. Many files only say "Spanish", though.
   The kind is told by a fuller language code (`es-419`) or the track's title ("Latino", "VFQ"), where there is one. A track
@@ -63,7 +72,7 @@ Off until it's turned on.
   sound track has to be the same, byte for byte, with the HDR details, the right length and in step; and every subtitle,
   font and chapter has to be there (those are counted, not compared). It also has to be safely on the disk, in case the
   power goes. If anything's wrong, the original stays.
-- **Originals** are kept for 7 days in `StormKeeper Originals` at the top of the same drive (so keeping one
+- **Originals** are kept for 7 days in `StormKeeper Originals` at the top of the same drive, or on Linux of the folder you added (so keeping one
   is a rename, not a copy; a `.plexignore` there keeps Plex out of it), then deleted. **What's Been
   Done** can put one back until then, and says how many are kept and how much room they take. If the film has been
   renamed, replaced or deleted in the meantime, its original stays 30 days longer, then goes too.
@@ -78,46 +87,66 @@ Off until it's turned on.
   finished, and one that's being watched, or arrived in the last half hour, is left for later.
 - A power cut part way through is put right at the next start.
 
+## Restoring
+
+**Windows only** so far. On Linux and in Docker, StormKeeper makes backups but can't put them back yet.
+
+- **Everything, or the databases.** Pick the backup on the Backups tab, then Restore…. It's copied beside Plex's folder and checked first, then
+  Plex is closed just for the swap. What was there is kept as `....before-restore-<date>` until you delete it.
+- **Playlists.** Pick a playlist backup on the Backups tab and Restore…, or Playlists From Files… for any CSV,
+  M3U or M3U8. Tick the ones you want. Songs are found with StormAmp's own matching (file path, then another drive letter,
+  then title, artist and length), and you're asked about any it isn't sure of. Each is made as a new playlist, and what's
+  in Plex already is never changed: a name that's taken gets a number. Anything left out is listed in a file. With
+  StormAmp installed, music playlists are restored there (Edit Mode, Import…), and only video and photo ones here.
+
+## Keep Plex Running
+
+**Windows only** so far. In Docker, a restart policy on Plex's container does much the same, and an installed Plex on Linux is
+started by its own service.
+
+Off until you tick it, in Settings or the tray's menu. It works the same as StormAmp's: it checks every 30
+seconds and starts Plex Media Server if it's been missing twice in a row. It leaves Plex's own updates alone, waits 5
+minutes between tries, and never starts Plex while a backup or restore has it stopped. It only works while you're signed
+in to Windows, and gives Plex's own start two minutes to go first. It never starts a second Plex beside one that's
+running anywhere else on the PC. Where StormAmp is doing it (its tray icon or its service), this one stands back.
+
 ## Good to know
 
 ![The Settings tab: the backup folder, how often each kind runs and how many are kept](screenshots/settings.png)
 
 - **Plex keeps running.** Its databases are copied with SQLite's own backup functions, so each copy is from a single
-  moment even while Plex writes. Each copy is then checked with Plex's own SQLite. Stop Plex While Copying is there in
-  Settings if you want it; it pauses StormAmp's Keep Plex Running, which would otherwise start Plex again mid-copy.
-  Plex is found in Program Files, where its own setup says it is, or where it's running from. If it runs where this app
-  can't stop it (as a service, or as another Windows user), stopping it says so rather than carrying on.
-- **Backups made another way** with the same names and layout (`yy-mm-dd_HHmmss_PlexFullBackup`, `..._PlexDBBackup`) show
-  on the Backups tab too, and can be restored, when they're in the same folder.
+  moment even while Plex writes. Each copy is then checked too (on Windows, with Plex's own SQLite).
 - **Old backups are cleaned up by themselves**, only after a good new one of the same kind: the newest good ones are kept,
-  as many as Settings says. One with warnings doesn't count as good. With Clean Up Old Backups Made by External Method Too on
-  (it's off until you tick it), those count and go like its own; saving that names the ones that will go and asks first, and
-  ones that arrive later go as the count moves on, without asking again. Clean Up Now, on the Backups tab,
-  does it at once, after showing the list. Nothing else in the folder is ever touched.
+  as many as Settings says. One with warnings doesn't count as good. Nothing else in the folder is ever touched.
 - **Two computers, one folder.** Each only counts, cleans up and clears its own backups; the other's are listed, marked
-  with its name, and can be restored. A backup that loses a lot of files part way (a drive dropping, say) finishes with a
+  with its name, and can be restored (on Windows). A backup that loses a lot of files part way (a drive dropping, say) finishes with a
   warning, so it never pushes a whole one out. If there are no playlists, the playlist backup just says so.
 - **Playlist backups** can have a folder of their own, be CSV files, M3U8 files or both, and be of all your playlists or only
   the ones you choose, with or without any made later. Ones made before they had their own folder stay where they are, are
   still listed, and count towards the number kept. A playlist that's deleted and made again counts as a new one.
-- **Restoring playlists.** Pick a playlist backup on the Backups tab and Restore…, or Playlists From Files… for any CSV,
-  M3U or M3U8. Tick the ones you want. Songs are found with StormAmp's own matching (file path, then another drive letter,
-  then title, artist and length), and you're asked about any it isn't sure of. Each is made as a new playlist, and what's
-  in Plex already is never changed: a name that's taken gets a number. Anything left out is listed in a file. With
-  StormAmp installed, music playlists are restored there (Edit Mode, Import…), and only video and photo ones here.
-- **StormAmp.** If StormAmp Server is installed, playlists are left to it, and the Status tab shows how its last playlist
-  backup went (red if it failed, or there's been none for three days). StormAmp covers music playlists; video ones are
-  still in the database backups.
-- <a name="restoring"></a>**Restoring** copies the backup beside Plex's folder and checks it first, then closes Plex just for the swap. What was
-  there is kept as `....before-restore-<date>` until you delete it.
 - **A full backup drive.** Old backups only go after a good new one, so once the drive is too full for the next one,
-  every backup fails, and says so, until you delete one yourself (Backups tab, Delete or Clean Up Now).
-- <a name="keep-plex-running"></a>**Keep Plex Running** (off until you tick it, in Settings or the tray's menu), the same as StormAmp's: checks every 30
-  seconds and starts Plex Media Server if it's been missing twice in a row. It leaves Plex's own updates alone, waits 5
-  minutes between tries, and never starts Plex while a backup or restore has it stopped. It only works while you're signed
-  in to Windows, and gives Plex's own start two minutes to go first. It never starts a second Plex beside one that's
-  running anywhere else on the PC. Where StormAmp is doing it (its tray icon or its service), this one stands back.
+  every backup fails, and says so, until you delete one yourself (Backups tab, Delete, or Clean Up Now on Windows).
+- **A backup that was missed** while the computer was off (or, on Windows, signed out) runs when it's next on; one that fails is tried
+  again after 1 hour, then 4.
+- **Dark or light** follows the computer's own setting: Windows' for apps, or the browser's.
+
+### On Windows
+
+- **It runs while you're signed in** to Windows.
 - **Starting with Windows** is a tick box in the setup, and in Settings afterwards.
+- **Stopping Plex for a backup.** Backups don't need it, but Stop Plex While Copying is in
+  Settings if you want it. It pauses StormAmp's Keep Plex Running, which would otherwise start Plex again mid-copy.
+  Plex is found in Program Files, where its own setup says it is, or where it's running from. If it runs where this app
+  can't stop it (as a service, or as another Windows user), stopping it says so rather than carrying on.
+- **Backups made another way** with the same names and layout (`yy-mm-dd_HHmmss_PlexFullBackup`, `..._PlexDBBackup`) show
+  on the Backups tab too, and can be restored, when they're in the same folder.
+- **Cleaning up more.** With Clean Up Old Backups Made by External Method Too on
+  (it's off until you tick it), backups made another way count and go like StormKeeper's own. Saving that names the ones that
+  will go and asks first, and ones that arrive later go as the count moves on, without asking again. Clean Up Now, on the
+  Backups tab, cleans up at once, after showing the list.
+- <a name="stormamp"></a>**[StormAmp](https://github.com/Link1565v2/StormAmp-Public)** isn't needed, but they
+  work together. If StormAmp Server is installed, playlists are left to it, and the Status tab shows how its last playlist backup went (red if it failed, or there's been none for three days). StormAmp covers music playlists; video ones are
+  still in the database backups.
 - **Uninstalling** leaves your backups, the settings folder, any kept originals (`StormKeeper Originals` on
   each media drive, or `Plex Server Extension Originals` for ones kept before 1.13.0) and any `....before-restore-<date>` folders beside Plex's data. Delete those yourself if you don't want them.
 - <a name="dotnet"></a>**It needs the .NET 10 Desktop Runtime (x64)** from Microsoft. If this PC doesn't have it, the setup has one more tick box, already
@@ -129,15 +158,24 @@ Off until it's turned on.
   - A setup run silently never downloads it or asks: without it, it stops with exit code 1 and changes nothing.
   - Windows Update keeps it up to date if "Receive updates for other Microsoft products" is on (Windows Update, Advanced options).
     Uninstalling StormKeeper leaves it, as other programs may use it.
-- **Updating** is done by the app itself, or by hand: see [Updates](#updates).
-- **Dark or light** follows Windows' own setting for apps, changing with it while it's open.
-- It runs while you're signed in to Windows. One missed while the computer was off or signed out runs when it's next on; one
-  that fails is tried again after 1 hour, then 4.
-- A backup holds Plex's registry settings, and they include your Plex sign-in: keep the folder private.
+- **Its older names.** It was Plex Server Extension until 1.13.0; the new setup updates that one in place. Settings, what's happened so far and the log are in
+  `%LOCALAPPDATA%\Plex Backup`, the app's name until 1.6.0.
+
+### On Linux and in Docker
+
+- **It runs without anyone signed in**, as a service or a container. With Docker Desktop on Windows, it runs while Docker Desktop does.
+- **The page has a password**, chosen the first time with a code. Forgotten it? See [installed](../linux/README.md#plex-installed-on-the-machine)
+  or [in Docker](../linux/README.md#how-its-attached).
+- **Plex's own folder is only ever read.** Films can be changed only in the folders you choose for Stereo Sound.
+- **Playlists are always backed up here**, also when StormAmp is there. The CSV files can be imported in StormAmp.
+- **Uninstalling** is `sudo stormkeeper uninstall`, or taking the container away. Your backups and any kept originals stay.
 
 ## Updates
 
-From 1.13.0 the app updates itself from this project's [releases](https://github.com/Link1565v2/StormKeeper-Public/releases). 1.12.0
+**On Linux and in Docker**, updating is by hand: run the new [installer](../linux/README.md#plex-installed-on-the-machine), or get the new image and
+run the [setup](../linux/README.md#setting-it-up) again. Settings, password and backups stay.
+
+**On Windows**, from 1.13.0 the app updates itself from this project's [releases](https://github.com/Link1565v2/StormKeeper-Public/releases). 1.12.0
 and older can't, so that first one has to be installed by hand. Running a new setup yourself always works too: it closes the app
 by itself and opens it again after, unless it's busy (then it says so and offers to try again).
 
@@ -165,11 +203,12 @@ by itself and opens it again after, unless it's busy (then it says so and offers
 - **A fork with releases of its own**: `tools\make_release_key.ps1` makes its key. Put the public half and the repository in `src\Updates.cs`
   (`PublicKey`, `Repo`), or, for one PC, in `updates\feed.json` in the settings folder: `{"Repo": "owner/name", "Key": "the public key"}`.
 
-Settings, what's happened so far and the log are in `%LOCALAPPDATA%\Plex Backup` (the app's name until 1.6.0; it was Plex Server Extension from then until 1.13.0).
-
 ## Building
 
-- Building needs the .NET 10 SDK.
+Releases are built on Windows, for every system. Building needs the .NET 10 SDK.
+
+- **For Linux,** `tools\linux_package.ps1` makes both downloads, in `dist`. The [Docker image](../linux/README.md#how-its-attached) can be built on any system with Docker, and
+  the Linux tests are in [linux/README.md](../linux/README.md#tests). The rest here is about the Windows app and releases.
 - FFmpeg is [Gyan Doshi's essentials build](https://www.gyan.dev/ffmpeg/builds), the version and SHA-256 in `tools\ffmpeg.json`: `publish.ps1`
   downloads it once, to `cache`. `tools\ffmpeg_source.ps1` makes `dist\ffmpeg-<version>-source.zip`, its source and its libraries', which
   goes on every release beside the setup: without it there's no release. FFmpeg's security fixes only reach people in a new
@@ -189,7 +228,7 @@ Settings, what's happened so far and the log are in `%LOCALAPPDATA%\Plex Backup`
 - Releases are signed with `private\release-signing\plex-server-extension-release-key.pem`, which isn't in git. **Keep a copy of it somewhere
   safe**: without it no installed copy would take another update. Without the key there's no release.
 - `tools\make_brand.ps1` draws the icon and everything in `branding`, to go with StormAmp's.
-- `Tests.exe <new empty folder> languages` runs just the tests of languages and their kinds. For Linux, see [linux/README.md](../linux/README.md#tests).
+- `Tests.exe <new empty folder> languages` runs just the tests of languages and their kinds.
 - `Tests.exe <new empty folder> stereo [folder of copies]` runs just the stereo tests (and does each copy, in place).
 - Tests: `dotnet run -c Release --project tests -- <a new, empty folder>` (about 5 minutes). They use a stand-in Plex and
   never touch the real one's data, its registry key or StormAmp's. They do run the real Plex's own `Plex SQLite.exe`, on
@@ -205,7 +244,7 @@ Settings, what's happened so far and the log are in `%LOCALAPPDATA%\Plex Backup`
 
 GNU Affero General Public License v3.0, the same as StormAmp. See [LICENSE](../LICENSE).
 
-The setup also has FFmpeg in it (`ffmpeg.exe` and `ffprobe.exe`): programs of their own, under the [GNU General Public License,
+The Windows setup also has FFmpeg in it (`ffmpeg.exe` and `ffprobe.exe`): programs of their own, under the [GNU General Public License,
 version 3](https://www.gnu.org/licenses/gpl-3.0.html), which is in the app's `ffmpeg` folder. Their source, with that of the libraries in them, is
 `ffmpeg-<version>-source.zip`, beside the setup on the [release](https://github.com/Link1565v2/StormKeeper-Public/releases) they came with. FFmpeg is a
-trademark of Fabrice Bellard.
+trademark of Fabrice Bellard. The Docker image has Ubuntu's own FFmpeg in it, and says [where its source is](../linux/README.md#how-its-attached).

@@ -1,18 +1,24 @@
-# StormKeeper on Linux
+# StormKeeper on Linux and in Docker
 
-For Plex Media Server on Linux, installed or in Docker. It makes backups: everything, databases or playlists, on a schedule or
-when asked, and clears away old ones. [Stereo Sound](#stereo-sound) gives films in surround a stereo track with clear voices.
-Restoring, and stopping and starting Plex, are only on Windows so far.
+For a Plex Media Server that's installed on Linux, or in Docker on Linux or Windows. StormKeeper is a page in your browser, with a password:
+
+- **Backups** of everything, the databases or playlists, on a schedule or when asked. Old ones are cleared away.
+- **[Stereo Sound](#stereo-sound)** gives films in surround a stereo track with clear voices.
+- **Not yet:** restoring a backup, and stopping or starting Plex.
+
+![The Status tab: each kind of backup, when it last ran and when it runs next](../docs/screenshots/status-linux.png)
 
 > [!NOTE]
 > StormKeeper is developed for Windows first, and this version has only been tested on Debian (12 and 13, x64), and in Docker Desktop on
-> Windows 11 with a small library. It may well work on
-> others, but nobody has checked. If anything goes wrong, please [report it](https://github.com/Link1565v2/StormKeeper-Public/issues): say which Linux and version it is, whether Plex
-> is installed or in Docker, and what StormKeeper's log says (`stormkeeper log`, or `docker logs stormkeeper`). Take out anything
+> Windows 11 with a small library. It may well work on others, but nobody has checked. If anything goes wrong, please
+> [report it](https://github.com/Link1565v2/StormKeeper-Public/issues): say which system and version it is, whether Plex is installed or in Docker, and what StormKeeper's log says (`stormkeeper log`, or `docker logs stormkeeper`). Take out anything
 > private first.
 
-- [Plex is installed on the machine](#plex-installed-on-the-machine) (the .deb or .rpm from Plex): StormKeeper is installed beside it, as a service.
-- [Plex is in Docker](#plex-in-docker), on Linux or [on Windows](#docker-desktop-on-windows): StormKeeper is a container beside it.
+| Plex is… | StormKeeper is… |
+|---|---|
+| installed on Linux (the .deb or .rpm from Plex) | [installed beside it](#plex-installed-on-the-machine), as a service |
+| in Docker, on Linux | [a container beside it](#plex-in-docker) |
+| in Docker Desktop, on Windows | [a container beside it](#docker-desktop-on-windows) |
 
 **Use the one that matches Plex.** The Docker version is only for a Plex that's in Docker too: with a Plex that's installed, install
 StormKeeper. For a Plex installed on Windows, that's [StormKeeper for Windows](../README.md#get-started).
@@ -127,8 +133,7 @@ Forgotten the password? `docker exec stormkeeper /app/StormKeeper reset-password
 
 # Stereo Sound
 
-It does what it does on Windows, described in [the full guide](../docs/GUIDE.md#stereo-sound), on its own tab. It's off until you
-turn it on, pick libraries, and say which folders it may change films in. Films anywhere else are never changed, and Plex's own
+How it works is in [the full guide](../docs/GUIDE.md#stereo-sound). It has its own tab, and is off until you turn it on, pick libraries, and say which folders it may change films in. Films anywhere else are never changed, and Plex's own
 data can't be.
 
 - **Your language** starts as the server's own: from `/etc/locale.conf` or `/etc/default/locale`, or for Docker, what the setup
