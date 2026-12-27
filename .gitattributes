@@ -1,3 +1,5 @@
 # (scripts for Linux only run with its line endings)
 *.sh text eol=lf
 linux/native/* text eol=lf
+# (copies of StormAmp's, kept as they are there: publish.ps1 writes them again)
+matching/** text eol=lf
