@@ -17,7 +17,7 @@ running, and can give films in surround a stereo track with clear voices.
 |---|---|---|
 | **Backups** of everything, just the databases (libraries, watch history and playlists), or playlists as files. Old ones are cleared away only after a good new one. | Yes | Yes |
 | **Stereo Sound** adds a stereo track with clear voices to films and episodes in surround, in the language you choose. Off until you turn it on. | Yes | Yes |
-| **Restoring** a whole backup, the databases or chosen playlists | Yes | Not yet |
+| **Restoring** a whole backup, the databases or chosen playlists | Yes | Yes |
 | **Keep Plex Running** starts Plex again if it stops. Off until you turn it on. | Yes | Not yet |
 | **Updating itself** | Yes | By hand |
 
@@ -94,7 +94,8 @@ container, asks where backups should go, and makes StormKeeper's container or gi
    themselves.
 3. **Turn on Stereo Sound, if you want it.** Try it on a single film first, from its tab. If you like it, tick "Do this every night"
    and press **Save**.
-4. **On Windows,** Keep Plex Running is in the tray icon's menu. To put a backup back, pick it on the **Backups** tab and press **Restore…**.
+4. **To put a backup back,** pick it on the **Backups** tab and press **Restore…**. In Docker, that says how to do it from the setup page.
+5. **On Windows,** Keep Plex Running is in the tray icon's menu.
 
 **Keep your backup folder private:** backups include your Plex sign-in.
 

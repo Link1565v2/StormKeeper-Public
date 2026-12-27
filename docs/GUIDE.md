@@ -7,7 +7,7 @@ New here? [Get started](../README.md#get-started) is the short version.
 StormKeeper runs beside Plex Media Server. It backs Plex up on a schedule, with no scripts to set up, and adds clear-voiced stereo
 sound to films and episodes. There are two versions, made from the same code:
 
-- **On Windows**, for a Plex that's installed there, it's an app in the tray. It can also restore backups, keep Plex running and update itself.
+- **On Windows**, for a Plex that's installed there, it's an app in the tray. It can also keep Plex running and update itself.
 - **On Linux and in Docker**, it's a page in your browser. Use the installed one for a Plex that's installed, and the Docker one for a
   Plex in Docker, also on Windows. Installing it, its settings and its permissions are in [StormKeeper on Linux and in Docker](../linux/README.md).
 
@@ -89,15 +89,13 @@ Off until it's turned on. On Linux and in Docker, you also say [which folders it
 
 ## Restoring
 
-**Windows only** so far. On Linux and in Docker, StormKeeper makes backups but can't put them back yet.
-
-- **Everything, or the databases.** Pick the backup on the Backups tab, then Restore…. It's copied beside Plex's folder and checked first, then
+- **Everything, or the databases.** Pick the backup on the Backups tab, then Restore… (in Docker, it's done [from the setup page](../linux/README.md#restoring)). It's copied beside Plex's folder and checked first, then
   Plex is closed just for the swap. What was there is kept as `....before-restore-<date>` until you delete it.
-- **Playlists.** Pick a playlist backup on the Backups tab and Restore…, or Playlists From Files… for any CSV,
+- **Playlists.** Pick a playlist backup on the Backups tab and Restore…, or on Windows, Playlists From Files… for any CSV,
   M3U or M3U8. Tick the ones you want. Songs are found with StormAmp's own matching (file path, then another drive letter,
   then title, artist and length), and you're asked about any it isn't sure of. Each is made as a new playlist, and what's
-  in Plex already is never changed: a name that's taken gets a number. Anything left out is listed in a file. With
-  StormAmp installed, music playlists are restored there (Edit Mode, Import…), and only video and photo ones here.
+  in Plex already is never changed: a name that's taken gets a number. Anything left out is listed. With
+  StormAmp installed on Windows, music playlists are restored there (Edit Mode, Import…), and only video and photo ones here.
 
 ## Keep Plex Running
 
@@ -119,7 +117,7 @@ running anywhere else on the PC. Where StormAmp is doing it (its tray icon or it
 - **Old backups are cleaned up by themselves**, only after a good new one of the same kind: the newest good ones are kept,
   as many as Settings says. One with warnings doesn't count as good. Nothing else in the folder is ever touched.
 - **Two computers, one folder.** Each only counts, cleans up and clears its own backups; the other's are listed, marked
-  with its name, and can be restored (on Windows). A backup that loses a lot of files part way (a drive dropping, say) finishes with a
+  with its name, and can be restored. A backup that loses a lot of files part way (a drive dropping, say) finishes with a
   warning, so it never pushes a whole one out. If there are no playlists, the playlist backup just says so.
 - **Playlist backups** can have a folder of their own, be CSV files, M3U8 files or both, and be of all your playlists or only
   the ones you choose, with or without any made later. Ones made before they had their own folder stay where they are, are
@@ -167,8 +165,8 @@ running anywhere else on the PC. Where StormAmp is doing it (its tray icon or it
 - **It runs without anyone signed in**, as a service or a container. With Docker Desktop on Windows, it runs while Docker Desktop does.
 - **The page has a password**, chosen the first time with a code. Forgotten it? See [installed](../linux/README.md#plex-installed-on-the-machine)
   or [in Docker](../linux/README.md#how-its-attached).
-- **Plex's own folder is only ever read.** Films can be changed only in the folders you choose for Stereo Sound.
-- **Playlists are always backed up here**, also when StormAmp is there. The CSV files can be imported in StormAmp.
+- **Plex's own folder is only read,** but for when you [put a backup back](../linux/README.md#restoring). Films can be changed only in the folders you choose for Stereo Sound.
+- **Playlists are always backed up and restored here**, also when StormAmp is there.
 - **Uninstalling** is `sudo stormkeeper uninstall`, or taking the container away. Your backups and any kept originals stay.
 
 ## Updates

@@ -74,6 +74,14 @@ public static partial class Os
 
     [DllImport("libc", SetLastError = true)] static extern int statx(int dir, byte[] path, int flags, uint mask, byte[] to);
 
+    /// <summary>The folder itself, where it's a link to one: Plex's databases on a quicker disk, say.</summary>
+    public static string Behind(string folder) => Real(folder) ?? folder;
+
+    /// <summary>The machine's own Python, for reading playlists.</summary>
+    public static string Python(string matching) => ProgramPlaces().Select(p => Path.Combine(p, "python3")).FirstOrDefault(File.Exists);
+    public static string NoPython(string matching) => Python(matching) == null ? "Restoring playlists needs Python 3, which isn't on this server. Install it (on Debian and Ubuntu: sudo apt install python3), then try again."
+        : $"The part that reads playlists isn't in {matching}. Install StormKeeper again.";
+
     /// <summary>A file, or a link to one. A pipe or socket among them would be waited on for ever.</summary>
     public static bool Ordinary(string file)
     {

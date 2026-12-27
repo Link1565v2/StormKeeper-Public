@@ -1,7 +1,7 @@
 'use strict';
 const kinds = [['Full', 'Everything', "Plex's whole data folder: databases, posters, metadata and settings."], ['Database', 'Databases', 'Your libraries, watch history and playlists. Small and quick.'], ['Playlists', 'Playlists', 'Your playlists, each saved as a file.']];
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-let tab = 'status', timer, prefs, wasBusy = null;
+let tab = 'status', timer, away = false, prefs, wasBusy = null;
 
 function twice(a, b, note) { if ($(a).value === $(b).value) return true; say(note, "Those two aren't the same."); return false; }
 $('firstForm').onsubmit = e => { e.preventDefault(); if (twice('new1', 'new2', 'firstSaid')) doing(e.submitter, 'firstSaid', async () => { await ask('first', { code: $('code').value, password: $('new1').value }); location.hash = 'settings'; await begin(); }); };
@@ -20,7 +20,8 @@ function show() {
 async function status() {
   clearTimeout(timer);
   let s;
-  try { s = await ask('status'); } catch (e) { say('jobSaid', e.message); timer = setTimeout(status, 5000); return; }
+  try { s = await ask('status'); } catch (e) { away = true; say('jobSaid', e.message); timer = setTimeout(status, 5000); return; }
+  if (away) { away = false; say('jobSaid', ''); }
   $('clock').textContent = s.now; $('zone').textContent = s.zone;
   $('busy').hidden = !s.busy;
   if (s.busy) {
@@ -50,6 +51,7 @@ async function backups() {
   $('space').textContent = b.folder ? `${b.folder}: ${b.free}` : '';
   $('list').replaceChildren(...(b.all.length ? b.all.map(x => el('div', { className: 'item split' },
     el('div', {}, el('b', { textContent: `${kinds.find(k => k[0] === x.kind)[1]}, ${x.when}` }), el('div', { className: x.good ? 'quiet' : 'bad', textContent: [x.size, x.status].filter(Boolean).join(' · ') }), ...x.notes.map(n => el('div', { className: 'quiet', textContent: n }))),
+    el('button', { textContent: 'Restore…', ariaLabel: `Restore ${x.name}`, onclick: e => doing(e.target, 'listSaid', () => restore(x)) }),
     el('button', { textContent: 'Delete…', onclick: async e => { if (await sure(`Delete this backup? It can't be brought back.\n${x.name}`, 'Delete')) doing(e.target, 'listSaid', async () => { await ask('delete', { name: x.name }); setTimeout(() => { status(); backups(); }, 700); }); } })))
     : [el('p', { className: 'quiet', textContent: 'No backups yet.' })]));
 }

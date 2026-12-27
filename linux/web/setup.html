@@ -5,8 +5,12 @@
 <main>
 <section class="card" id="codeBox" hidden><h2>Enter the Code</h2><p class="quiet">It's where you started the setup, or in the log of its container.</p>
   <form id="codeForm"><label class="field"><span>Code</span><input type="text" id="code" autocomplete="off" required></label><button class="main">Continue</button></form><p id="codeSaid" class="said"></p></section>
+<section class="card" id="restoreBox" hidden><h2>Put a Backup Back</h2>
+  <div id="restoreList"><p class="quiet">For when something's wrong with Plex's library, or to go back to how it was. For playlists, use StormKeeper's own page, on its Backups tab.</p><button type="button" id="showBackups">Show the Backups</button><div id="backupsHere" class="scroll"></div></div>
+  <div id="restoreNow" hidden><p id="restoreStage"></p><progress id="restoreBar" max="1"></progress><p id="restoreAmounts" class="quiet"></p><button type="button" id="restoreCancel">Cancel</button></div>
+  <p id="restoreText" class="last"></p><p id="restoreSaid" class="said"></p></section>
 <form id="steps" hidden>
-<section class="card"><h2>1. Plex</h2><p class="quiet">Plex's container is only looked at, never changed or restarted.</p>
+<section class="card"><h2>1. Plex</h2><p class="quiet">Setting StormKeeper up only looks at Plex's container, and never changes or restarts it.</p>
   <p class="quiet">This is only for a Plex that's in Docker too. If Plex is installed on this machine itself, close this setup and <a href="https://github.com/Link1565v2/StormKeeper-Public#which-one-do-i-need" target="_blank" rel="noopener">install StormKeeper itself</a> instead.</p><div id="found"></div><button type="button" id="again">Look Again</button><p id="foundSaid" class="said"></p>
   <label class="field"><span>Plex's Address, as StormKeeper Reaches It</span><input type="text" id="plexUrl" required></label></section>
 <section class="card"><h2>2. Where Backups Go</h2><label class="field"><span>A Folder on This Machine</span><input type="text" id="backups" placeholder="/mnt/backups/plex" required></label>
@@ -21,4 +25,4 @@
   <div id="composeBox" hidden><p>Save this as <code>compose.yaml</code> and run <code>docker compose up -d</code> beside it, or paste it as a new stack or project.</p><pre id="composeText"></pre></div></section></form>
 <section class="card" id="done" hidden><h2>StormKeeper Is Running</h2><p>Open it and choose a password. <span id="codeLine">The code to enter is <b id="itsCode"></b>.</span></p><p><a id="open" target="_blank" rel="noopener">Open StormKeeper</a></p><p class="quiet">This setup has control of Docker while it's open, so close it now.</p><button class="main" id="close2">Close Setup</button></section>
 <section class="card" id="closed" hidden><h2>Setup Is Closed</h2><p>You can close this page.</p></section>
-</main><script src="/common.js"></script><script src="/setup.js"></script></body></html>
+</main><script src="/common.js"></script><script src="/restore.js"></script><script src="/setup.js"></script></body></html>

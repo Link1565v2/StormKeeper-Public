@@ -12,7 +12,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
-    <!-- (Restore is compiled but nothing starts it here yet, so its Windows calls are never reached) -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
@@ -20,6 +19,8 @@
     <Compile Include="..\src\Config.cs;..\src\Sqlite.cs;..\src\Backup.cs;..\src\Restore.cs;..\src\Playlists.cs;..\src\PlaylistRestore.cs;..\src\Runner.cs;..\src\Stereo.cs;..\src\Languages.cs;..\src\Mkv.cs" LinkBase="shared" />
     <EmbeddedResource Include="web\*" LogicalName="web/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\branding\stormkeeper-mark.svg" LogicalName="web/mark.svg" />
+    <!-- (restoring playlists: StormAmp's own matching, run with the machine's Python) -->
+    <None Include="..\matching\match.py;..\matching\stormamp\*.py" LinkBase="matching" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
   </ItemGroup>
 </Project>
