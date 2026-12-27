@@ -1,6 +1,7 @@
 # Builds StormKeeper's Docker image for x64 and ARM64, each on a machine of its own kind, tries it there, and puts it on
 # ghcr.io once a release is published: under its version, and "latest" too unless it's a pre-release (then "beta").
-# Run by hand, it only builds and tries it, unless "publish" is ticked and it's run on a release's tag.
+# Run by hand, it only builds and tries it, unless "publish" is ticked: on a release's tag, or where the program is exactly that release's
+# (its tests or this file may be newer, when one of those was what stopped it).
 name: Docker image
 on:
   release:
@@ -8,7 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Put it on ghcr.io too (only from a release's tag)
+        description: Put it on ghcr.io too (only a release's own code)
+        type: boolean
+        default: false
+      latest:
+        description: Make it "latest" too (only for the newest release)
         type: boolean
         default: false
 permissions:
@@ -27,6 +32,8 @@ jobs:
           - { arch: arm64, dotnet: arm64, on: ubuntu-24.04-arm }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     permissions:
       contents: read
       packages: write
@@ -34,11 +41,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The version, which has to be the tag's to be published
+          fetch-depth: 0
+      - name: The version, whose code has to be the release's to be published
+        id: version
         run: |
           version=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' linux/StormKeeper.Linux.csproj)
-          [ "$PUBLISH" != true ] || [ "$GITHUB_REF" = "refs/tags/v$version" ] || { echo "::error::The code is $version, and this is $GITHUB_REF"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          [ "$PUBLISH" != true ] || git diff --quiet "refs/tags/v$version" HEAD -- src linux matching branding LICENSE ':!linux/tests' || { echo "::error::This isn't the code of v$version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"; echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build
         run: docker buildx build --load --pull --provenance=false -f linux/Dockerfile --label "org.opencontainers.image.version=$VERSION" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t stormkeeper .
       - name: Try it, with its own FFmpeg
@@ -72,13 +81,14 @@ jobs:
     env:
       TOKEN: ${{ github.token }}
       KIND: ${{ github.event.release.prerelease && 'beta' || 'latest' }}
-      BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+      LATEST: ${{ github.event_name == 'release' || inputs.latest }}
+      VERSION: ${{ needs.build.outputs.version }}
     steps:
       - name: One name for both
         run: |
-          version=${GITHUB_REF#refs/tags/v}
+          version=$VERSION; [ -n "$version" ]
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tags="-t $IMAGE:$version"
           # (by hand it may be an older one, so "latest" stays where it is)
-          [ "$BY_HAND" = true ] || tags="$tags -t $IMAGE:$KIND"
+          [ "$LATEST" != true ] || tags="$tags -t $IMAGE:$KIND"
           docker buildx imagetools create $tags "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"

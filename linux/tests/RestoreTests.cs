@@ -24,6 +24,9 @@ static partial class Tests
         string plex = Path.Combine(root, "lib", "Plex Media Server"), to = Path.Combine(root, "backups");
         Directory.CreateDirectory(plex); Directory.CreateDirectory(to);
         Env.Data = Path.Combine(root, "app"); Env.PlexData = plex; Env.PlexUrl = "http://127.0.0.1:18799";
+        // (these are the steps of an installed one, also when they're run in the image to try it)
+        string container = Environment.GetEnvironmentVariable("STORMKEEPER_CONTAINER");
+        Environment.SetEnvironmentVariable("STORMKEEPER_CONTAINER", null);
         try
         {
             Library(plex, "old"); File.WriteAllText(Path.Combine(plex, Plex.PreferencesFile), "<Preferences FriendlyName=\"old\"/>");
@@ -87,7 +90,7 @@ static partial class Tests
             Watching(dbs);
             PlaylistsBack(Path.Combine(root, "lists"));
         }
-        finally { (Env.Data, Env.PlexData, Env.PlexUrl) = was; }
+        finally { (Env.Data, Env.PlexData, Env.PlexUrl) = was; Environment.SetEnvironmentVariable("STORMKEEPER_CONTAINER", container); }
     }
 
     /// <summary>StormKeeper's side: what it says when the service does its work, and when it never begins.</summary>
