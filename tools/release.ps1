@@ -87,7 +87,7 @@ Download **StormKeeperSetup.exe** and run it. It installs for the current user (
 SHA-256: ``$hash``
 
 ### Install on Linux
-**StormKeeper is developed for Windows first, and the Linux version has only been tested on Debian, and in Docker on Windows 11.** If anything goes wrong, please [report it](https://github.com/$repo/issues).
+**StormKeeper is developed for Windows first, and the Linux version has only been tested on Debian and Linux Mint, and in Docker on Windows 11.** Putting a backup back is new in 1.18.0: it was tried with a real but small Plex, installed and in Docker, on Linux Mint. It has not been tried with a large library, on ARM64, or in Docker on Windows, and playlists only with a stand-in for Plex. If anything goes wrong, please [report it](https://github.com/$repo/issues).
 
 An early version, for a Plex that's installed on the machine (for one in Docker, see below): it makes backups, puts them back, and has Stereo Sound. For most processors, on the server:
 

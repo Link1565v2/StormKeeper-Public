@@ -22,7 +22,7 @@ running, and can give films in surround a stereo track with clear voices.
 | **Updating itself** | Yes | By hand |
 
 > [!NOTE]
-> StormKeeper is developed for Windows first. The Linux version has only been tested on Debian, and in Docker on Debian and Windows 11.
+> StormKeeper is developed for Windows first. The Linux version has only been tested on Debian and Linux Mint, and in Docker on those and Windows 11.
 > If anything goes wrong, on any system, please [report it](https://github.com/Link1565v2/StormKeeper-Public/issues).
 
 ## Which one do I need?

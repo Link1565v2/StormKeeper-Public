@@ -10,7 +10,7 @@ For a Plex Media Server that's installed on Linux, or in Docker on Linux or Wind
 ![The Status tab: each kind of backup, when it last ran and when it runs next](../docs/screenshots/status-linux.png)
 
 > [!NOTE]
-> StormKeeper is developed for Windows first, and this version has only been tested on Debian (12 and 13, x64), and in Docker Desktop on
+> StormKeeper is developed for Windows first, and this version has only been tested on Debian (12 and 13) and Linux Mint (27), all x64, and in Docker Desktop on
 > Windows 11 with a small library. It may well work on others, but nobody has checked. If anything goes wrong, please
 > [report it](https://github.com/Link1565v2/StormKeeper-Public/issues): say which system and version it is, whether Plex is installed or in Docker, and what StormKeeper's log says (`stormkeeper log`, or `docker logs stormkeeper`). Take out anything
 > private first.
@@ -60,7 +60,7 @@ Tested on Debian 12 and 13 (x64) with Plex's own .deb. Not yet on Ubuntu, ARM64,
 Only for a Plex that's in Docker too. If Plex is installed, [install StormKeeper](#plex-installed-on-the-machine) instead.
 
 The image is `ghcr.io/link1565v2/stormkeeper`, for x64 and ARM64, made with each release. `latest` is the newest, and each version has
-its own too, such as `:1.17.0`.
+its own too, such as `:1.18.0`.
 
 ## Setting it up
 
