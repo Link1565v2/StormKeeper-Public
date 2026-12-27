@@ -15,11 +15,35 @@ public static class RestoreJob
 
     public record Result(string KeptOld, string Warning);
 
+    /// <summary>What was there couldn't be put back, so Plex mustn't be started: it'd make an empty library.</summary>
+    public class LostException(string message) : BackupException(message);
+
+    /// <summary>What's to be swapped. (Where a person has put it on another disk with a link, that's the folder itself.)</summary>
+    public static string Target(bool everything) => Os.Behind(everything ? Plex.DataFolder : Plex.Databases);
+    public static string Staging(bool everything) => Target(everything) + ".restoring";
+
     public static Result Run(BackupItem b, bool everything, bool registry, Progress p, CancellationToken ct, bool anyway = false)
     {
+        try
+        {
+            string warning = Copy(b, everything, registry, p, ct, anyway);
+            return Swap(b, everything, registry, warning, p);
+        }
+        finally { Clear(everything); }
+    }
+
+    public static void Clear(bool everything)
+    {
+        string staging = Staging(everything);
+        if (Directory.Exists(staging))
+            try { Directory.Delete(staging, true); } catch (Exception e) { Log.Write($"The restore's working copy couldn't be cleared: {staging}: {e.Message}"); }
+    }
+
+    /// <summary>The first part, with Plex still running: copied beside Plex's folder, and checked. A warning to pass on, or null.</summary>
+    public static string Copy(BackupItem b, bool everything, bool registry, Progress p, CancellationToken ct, bool anyway)
+    {
         string from = Source(b, everything) ?? throw new BackupException("That backup has no Plex library database in it, so it can't be restored.");
-        string target = everything ? Plex.DataFolder : Plex.Databases;
-        string staging = target + ".restoring", old = target + $".before-restore-{DateTime.Now:yyMMdd-HHmmss}";
+        string target = Target(everything), staging = Staging(everything);
         string regFile = Path.Combine(b.Path, Backups.RegFile), warning = null;
         registry &= everything;
         if (registry && !File.Exists(regFile)) throw new BackupException("That backup has no registry settings. Untick them to restore without.");
@@ -31,70 +55,70 @@ public static class RestoreJob
         Directory.CreateDirectory(parent);
         Files.NeedSpace(parent, total, "the restore (what's there now is kept until you delete it)");
         if (Directory.Exists(staging)) Directory.Delete(staging, true);
+        p.Start("Copying the backup…", total);
+        foreach (var d in new DirectoryInfo(from).EnumerateDirectories("*", Files.Everything)) Directory.CreateDirectory(Path.Combine(staging, Path.GetRelativePath(from, d.FullName)));
+        var (files, _, _, failed) = Files.Copy(from, staging, list, p, ct);
+        if (failed.Count > 0 || files != list.Count) throw new BackupException("The backup couldn't all be read, so nothing was changed. " + failed.FirstOrDefault());
+
+        p.Start("Checking the databases…");
+        string dbDir = everything ? Path.Combine(staging, Plex.DatabasesPart) : staging;
+        foreach (var db in Directory.GetFiles(dbDir, "*.db").Where(Sqlite.IsDatabase))
+        {
+            ct.ThrowIfCancellationRequested();
+            string bad = Plex.CheckDatabase(db, ct);
+            if (bad == null) continue;
+            if (!Plex.IsLibrary(db)) { Log.Write($"Note: {Path.GetFileName(db)} in the backup has a fault; Plex can make it afresh: {bad}"); continue; }
+            if (bad[0] != '?' && !anyway) throw new BackupException($"The backup's {Path.GetFileName(db)} is damaged, so nothing was changed: {bad}");
+            warning = bad[0] == '?' ? "The databases couldn't be checked first: " + bad[1..] : $"Restored as you asked, though {Path.GetFileName(db)} has a fault: {bad}";
+        }
+        ct.ThrowIfCancellationRequested();
+        return warning;
+    }
+
+    /// <summary>The second part. It isn't cancelled: it's quick, and half done is the worst of both.</summary>
+    public static Result Swap(BackupItem b, bool everything, bool registry, string warning, Progress p)
+    {
+        string target = Target(everything), staging = Staging(everything), old;
+        for (var at = DateTime.Now; Directory.Exists(old = target + $".before-restore-{at:yyMMdd-HHmmss}"); at = at.AddSeconds(1)) { }
+        string regFile = Path.Combine(b.Path, Backups.RegFile);
+        registry &= everything;
+        bool wasRunning = Plex.IsRunning, lost = false;
+        p.Start("Stopping Plex and swapping the folders…");
         try
         {
-            p.Start("Copying the backup…", total);
-            foreach (var d in new DirectoryInfo(from).EnumerateDirectories("*", Files.Everything)) Directory.CreateDirectory(Path.Combine(staging, Path.GetRelativePath(from, d.FullName)));
-            var (files, _, _, failed) = Files.Copy(from, staging, list, p, ct);
-            if (failed.Count > 0 || files != list.Count) throw new BackupException("The backup couldn't all be read, so nothing was changed. " + failed.FirstOrDefault());
-
-            p.Start("Checking the databases…");
-            string dbDir = everything ? Path.Combine(staging, Plex.DatabasesPart) : staging;
-            foreach (var db in Directory.GetFiles(dbDir, "*.db").Where(Sqlite.IsDatabase))
+            KeepPlexPause.Begin();
+            Plex.Stop();
+            if (Directory.Exists(target)) Move(target, old); else old = null;
+            try { Move(staging, target); }
+            catch (Exception e)
             {
-                ct.ThrowIfCancellationRequested();
-                string bad = Plex.CheckDatabase(db, ct);
-                if (bad == null) continue;
-                if (!Plex.IsLibrary(db)) { Log.Write($"Note: {Path.GetFileName(db)} in the backup has a fault; Plex can make it afresh: {bad}"); continue; }
-                if (bad[0] != '?' && !anyway) throw new BackupException($"The backup's {Path.GetFileName(db)} is damaged, so nothing was changed: {bad}");
-                warning = bad[0] == '?' ? "The databases couldn't be checked first: " + bad[1..] : $"Restored as you asked, though {Path.GetFileName(db)} has a fault: {bad}";
-            }
-            ct.ThrowIfCancellationRequested();
-
-            // From here on it isn't cancelled: it's quick, and half done is the worst of both.
-            bool wasRunning = Plex.IsRunning, lost = false;
-            p.Start("Stopping Plex and swapping the folders…");
-            try
-            {
-                KeepPlexPause.Begin();
-                Plex.Stop();
-                if (Directory.Exists(target)) Move(target, old); else old = null;
-                try { Move(staging, target); }
-                catch (Exception e)
+                if (old == null) throw;
+                try { Move(old, target); }
+                catch (Exception back) when (back is IOException or UnauthorizedAccessException)
                 {
-                    if (old == null) throw;
-                    try { Move(old, target); }
-                    catch (Exception back) when (back is IOException or UnauthorizedAccessException)
-                    {
-                        // (Plex started now would find no data folder, and make an empty library)
-                        lost = true;
-                        throw new BackupException($"The restore stopped part way ({e.Message}), and what was there couldn't be put back ({back.Message}). Nothing is lost: Plex's data is in {old}. Plex has been left stopped. Rename that folder back to {Path.GetFileName(target)} before starting Plex.");
-                    }
-                    throw;
+                    // (Plex started now would find no data folder, and make an empty library)
+                    lost = true;
+                    throw new LostException($"The restore stopped part way ({e.Message}), and what was there couldn't be put back ({back.Message}). Nothing is lost: Plex's data is in {old}. Plex has been left stopped. Rename that folder back to {Path.GetFileName(target)} before starting Plex.");
                 }
-                if (registry)
-                {
-                    try
-                    {
-                        Directory.CreateDirectory(Env.Data);
-                        Plex.ExportRegistry(Store.PathOf($"registry-before-restore-{DateTime.Now:yyMMdd-HHmmss}.reg"));
-                        Plex.ImportRegistry(regFile);
-                    }
-                    catch (Exception e) { warning = "The files are restored, but not the registry settings: " + e.Message; }
-                }
+                throw;
             }
-            finally
+            if (registry)
             {
-                if (wasRunning && !lost) try { Plex.Start(); } catch (Exception e) { warning = "Plex couldn't be started again: " + e.Message; }
-                KeepPlexPause.End();
+                try
+                {
+                    Directory.CreateDirectory(Env.Data);
+                    Plex.ExportRegistry(Store.PathOf($"registry-before-restore-{DateTime.Now:yyMMdd-HHmmss}.reg"));
+                    Plex.ImportRegistry(regFile);
+                }
+                catch (Exception e) { warning = "The files are restored, but not the registry settings: " + e.Message; }
             }
-            return new Result(old, warning);
         }
         finally
         {
-            if (Directory.Exists(staging))
-                try { Directory.Delete(staging, true); } catch (Exception e) { Log.Write($"The restore's working copy couldn't be cleared: {staging}: {e.Message}"); }
+            if (wasRunning && !lost) try { Plex.Start(); } catch (Exception e) { warning = "Plex couldn't be started again: " + e.Message; }
+            KeepPlexPause.End();
         }
+        return new Result(old, warning);
     }
 
     /// <summary>Something may still have a file open for a moment after Plex goes (StormAmp reading the library, say).</summary>

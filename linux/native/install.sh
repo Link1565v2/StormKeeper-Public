@@ -2,11 +2,11 @@
 # Installs StormKeeper as a service beside a Plex Media Server that's installed on this machine, or updates it.
 #   sudo sh install.sh            asks what it needs to
 #   sudo sh install.sh --help     what can be said beforehand
-# Everything's looked at and tried first. Plex itself is never changed, stopped or restarted.
+# Everything's looked at and tried first. Plex itself isn't changed, stopped or restarted by this.
 # (what's deleted is always written out in full, never put together from a variable)
 set -u
 here=$(cd -- "$(dirname -- "$0")" && pwd) || exit 1
-conf=/etc/stormkeeper.conf home=/opt/stormkeeper unit=/etc/systemd/system/stormkeeper.service tool=/usr/local/bin/stormkeeper
+conf=/etc/stormkeeper.conf home=/opt/stormkeeper unit=/etc/systemd/system/stormkeeper.service units=/etc/systemd/system tool=/usr/local/bin/stormkeeper
 library="Plug-in Support/Databases/com.plexapp.plugins.library.db"
 
 fail() { echo; echo "$*" >&2; exit 1; }
@@ -102,7 +102,7 @@ old=; [ ! -x /opt/stormkeeper/bin/StormKeeper ] || old=$(/opt/stormkeeper/bin/St
 echo
 echo "StormKeeper $version${old:+ (installed now: $old)}"
 echo "  Plex's data:  $plex"
-echo "  Runs as:      $user, the owner of Plex's settings. It can only read Plex's folder."
+echo "  Runs as:      $user, the owner of Plex's settings. It can only read Plex's folder, but for when you put a backup back."
 echo
 
 # ---- what's the person's to choose
@@ -143,20 +143,24 @@ if [ -z "$old" ]; then
 fi
 
 # ---- and in
+case "$(systemctl is-active stormkeeper-restore 2>/dev/null)" in active | activating | deactivating) tidy; fail "A backup is being put back just now. Wait until that's done." ;; esac
 if [ -n "$old" ]; then
     echo "Changing over from $old…"
+    systemctl stop stormkeeper-restore.path >/dev/null 2>&1
     systemctl stop stormkeeper
     rm -rf -- /opt/stormkeeper/undo
-    mkdir -- "$home/undo" && cp -p -- "$conf" "$unit" "$tool" "$home/undo/" && mv -- "$home/bin" "$home/undo/bin" || { systemctl start stormkeeper; tidy; fail "The one that's installed couldn't be put aside, so it's been left as it was."; }
+    mkdir -- "$home/undo" && cp -p -- "$conf" "$unit" "$tool" "$home/undo/" && { cp -p -- "$units/stormkeeper-restore.service" "$units/stormkeeper-restore.path" "$home/undo/" 2>/dev/null || true; } && mv -- "$home/bin" "$home/undo/bin" || { systemctl start stormkeeper stormkeeper-restore.path 2>/dev/null; tidy; fail "The one that's installed couldn't be put aside, so it's been left as it was."; }
 fi
 back() {
     echo; echo "StormKeeper didn't start:"; journalctl -q --no-pager -o cat -n 15 -u stormkeeper
-    systemctl disable --now stormkeeper >/dev/null 2>&1
+    systemctl disable --now stormkeeper-restore.path stormkeeper >/dev/null 2>&1
     rm -rf -- /opt/stormkeeper/bin /opt/stormkeeper/new
-    rm -f -- /etc/systemd/system/stormkeeper.service /usr/local/bin/stormkeeper
+    rm -f -- /etc/systemd/system/stormkeeper.service /etc/systemd/system/stormkeeper-restore.service /etc/systemd/system/stormkeeper-restore.path /usr/local/bin/stormkeeper
     if [ -n "$old" ]; then
         mv -- "$home/undo/bin" "$home/bin"; cp -p -- "$home/undo/stormkeeper.conf" "$conf"; cp -p -- "$home/undo/stormkeeper.service" "$unit"; cp -p -- "$home/undo/stormkeeper" "$tool"
+        [ ! -f "$home/undo/stormkeeper-restore.path" ] || cp -p -- "$home/undo/stormkeeper-restore.service" "$home/undo/stormkeeper-restore.path" "$units/"
         rm -rf -- /opt/stormkeeper/undo; systemctl daemon-reload; systemctl enable --now stormkeeper >/dev/null 2>&1
+        [ ! -f "$units/stormkeeper-restore.path" ] || systemctl enable --now stormkeeper-restore.path >/dev/null 2>&1
         fail "The one you had is back."
     fi
     rm -f -- /etc/stormkeeper.conf; rmdir -- /opt/stormkeeper 2>/dev/null; systemctl daemon-reload
@@ -178,9 +182,11 @@ END
 # (a % means something to systemd, and &, | and \ to sed)
 in_unit=$(printf '%s' "$plex" | sed 's/%/%%/g; s/[&|\\]/\\&/g')
 (umask 022; sed "s|@USER@|$user|; s|@GROUP@|$group|; s|@PLEX@|$in_unit|" "$here/stormkeeper.service" >"$unit") || back
+(umask 022; sed "s|@USER@|$user|; s|@GROUP@|$group|" "$here/stormkeeper-restore.service" >"$units/stormkeeper-restore.service" && cat "$here/stormkeeper-restore.path" >"$units/stormkeeper-restore.path") || back
 mkdir -p -- /usr/local/bin && cp -- "$here/stormkeeper.sh" "$tool" && chown root:root -- "$tool" && chmod 755 -- "$tool" || back
-! command -v restorecon >/dev/null 2>&1 || restorecon -RF "$home" "$conf" "$unit" "$tool" >/dev/null 2>&1
+! command -v restorecon >/dev/null 2>&1 || restorecon -RF "$home" "$conf" "$unit" "$units/stormkeeper-restore.service" "$units/stormkeeper-restore.path" "$tool" >/dev/null 2>&1
 systemctl daemon-reload && systemctl enable stormkeeper >/dev/null 2>&1 && systemctl restart stormkeeper || back
+systemctl enable stormkeeper-restore.path >/dev/null 2>&1 && systemctl restart stormkeeper-restore.path || back
 n=0
 until STORMKEEPER_PORT=$port STORMKEEPER_LISTEN=$listen "$home/bin/StormKeeper" health; do
     n=$((n + 1)); [ $n -lt 30 ] || back

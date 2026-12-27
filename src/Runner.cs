@@ -201,6 +201,13 @@ public class Runner
         done(text, good);
     });
 
+    /// <summary>Anything else that has to have the place to itself.</summary>
+    public bool Work(string what, Action<Progress, CancellationToken> work) => Go(what, ct =>
+    {
+        try { work(Progress, ct); }
+        catch (Exception e) { Log.Write($"{what}: {(e is BackupException ? e.Message : e)}"); Told?.Invoke(what, e.Message, false); }
+    });
+
     public bool Delete(BackupItem b) => Go("Deleting a backup", ct =>
     {
         try { Backups.Delete(b.Path, Progress, "Deleting " + Path.GetFileName(b.Path) + "…"); Log.Write("Deleted by hand: " + Path.GetFileName(b.Path)); }

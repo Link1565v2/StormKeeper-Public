@@ -1,0 +1,38 @@
+# Made by StormKeeper's installer. Puts a backup of Plex back, only when it's asked for on StormKeeper's page, then ends.
+# StormKeeper's own service can only read Plex's folder; this one may change it. The copying is done as the user who owns
+# Plex's files. Only the lines with a + are root's, and all they do is stop and start Plex (see plex-stop in stormkeeper.sh).
+[Unit]
+Description=StormKeeper, putting a backup of Plex back
+Documentation=https://github.com/Link1565v2/StormKeeper-Public/blob/main/linux/README.md
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+EnvironmentFile=/etc/stormkeeper.conf
+Environment=DOTNET_EnableDiagnostics=0
+WorkingDirectory=/opt/stormkeeper/bin
+StateDirectory=stormkeeper
+StateDirectoryMode=0700
+UMask=0022
+Nice=5
+# (a big backup can take hours to copy)
+TimeoutStartSec=infinity
+TimeoutStopSec=120
+KillMode=mixed
+
+ExecStart=/opt/stormkeeper/bin/StormKeeper restore-copy
+ExecStart=+/usr/local/bin/stormkeeper plex-stop
+ExecStart=/opt/stormkeeper/bin/StormKeeper restore-swap
+# (these are done however it ended)
+ExecStopPost=+/usr/local/bin/stormkeeper plex-start
+ExecStopPost=/opt/stormkeeper/bin/StormKeeper restore-end
+ExecStopPost=+/usr/local/bin/stormkeeper after-restore
+
+ProtectSystem=full
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes

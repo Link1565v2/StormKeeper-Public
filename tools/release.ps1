@@ -26,7 +26,7 @@ function Get-Source($of) {
     (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($all -join "`n"))) -Algorithm SHA256).Hash
 }
 $ofSetup = 'src', 'matching', 'setup.iss', 'tools/ffmpeg.json', 'tools/dotnet.iss'
-$ofLinux = 'src', 'linux', 'branding/stormkeeper-mark.svg', 'LICENSE', 'tools/linux_package.ps1'
+$ofLinux = 'src', 'linux', 'matching', 'branding/stormkeeper-mark.svg', 'LICENSE', 'tools/linux_package.ps1'
 if ($Source) { Get-Source $ofSetup; exit 0 }
 if ($LinuxSource) { Get-Source $ofLinux; exit 0 }
 
@@ -89,7 +89,7 @@ SHA-256: ``$hash``
 ### Install on Linux
 **StormKeeper is developed for Windows first, and the Linux version has only been tested on Debian, and in Docker on Windows 11.** If anything goes wrong, please [report it](https://github.com/$repo/issues).
 
-An early version, for a Plex that's installed on the machine (for one in Docker, see below): it makes backups and has Stereo Sound, but can't restore yet. For most processors, on the server:
+An early version, for a Plex that's installed on the machine (for one in Docker, see below): it makes backups, puts them back, and has Stereo Sound. For most processors, on the server:
 
 ``````
 curl -LO https://github.com/$repo/releases/download/$tag/$($linux[0])

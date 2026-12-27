@@ -17,6 +17,7 @@ static class Program
             case "setup": return SetupHelper.Run(port);
             case "check": return SetupHelper.Check(plexUrl);
             case "try" when args.Length == 2: return Try(args[1], plexUrl);
+            case "restore-list" or "restore-copy" or "restore-swap" or "restore-end" or "restore-clear": Env.PlexUrl = plexUrl; return Restoring.Step(args[0]);
             case "version": return Works();
             case "health":
                 try { using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) }; return http.Send(new(HttpMethod.Get, $"http://127.0.0.1:{port}/health")).IsSuccessStatusCode ? 0 : 1; }

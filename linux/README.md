@@ -4,7 +4,8 @@ For a Plex Media Server that's installed on Linux, or in Docker on Linux or Wind
 
 - **Backups** of everything, the databases or playlists, on a schedule or when asked. Old ones are cleared away.
 - **[Stereo Sound](#stereo-sound)** gives films in surround a stereo track with clear voices.
-- **Not yet:** restoring a backup, and stopping or starting Plex.
+- **[Restoring](#restoring)** a backup of everything, the databases or playlists.
+- **Not yet:** starting Plex again when it stops, and updating itself.
 
 ![The Status tab: each kind of backup, when it last ran and when it runs next](../docs/screenshots/status-linux.png)
 
@@ -37,10 +38,10 @@ and `tools\linux_package.ps1` makes them, in `dist`, if you'd rather build your 
 
 It finds Plex, asks where backups should go, which port to use and whether other computers may open the page, tries it all, and
 only then installs. At its end it shows the page's address and the code for choosing a password. `--help` lists what can be
-said beforehand instead. Plex is never changed, stopped or restarted.
+said beforehand instead. Installing never changes, stops or restarts Plex.
 
 - **It runs as the user who owns Plex's settings** (usually `plex`), as nobody else may read them. The service can only read
-  Plex's folder: systemd keeps it from writing there.
+  Plex's folder: systemd keeps it from writing there. Another, `stormkeeper-restore`, may, and only runs while you [put a backup back](#restoring).
 - **Another folder for backups** is chosen in Settings, with Browse. Where StormKeeper isn't allowed to write,
   `sudo stormkeeper folder /mnt/backups/plex` makes one it can use.
 - **To update,** download and unpack the new version and run its installer again. Settings, password and backups stay, and if the new one
@@ -68,7 +69,7 @@ its own too, such as `:1.17.0`.
 Open `http://<the server>:8771` and enter the code it shows. It finds Plex's container, lets you choose where backups go, checks
 that the folders can be read and written, asks your language and which folders of films Stereo Sound may change (none, unless
 you tick some), then makes StormKeeper's container or gives you a Compose file to use instead.
-Plex's own container is only looked at, never changed or restarted.
+Plex's own container is only looked at, never changed or restarted, unless you [put a backup back](#restoring) there.
 
 - **Docker's socket is full control of the machine.** Only this setup has it, only while it's open. StormKeeper itself never does.
 - `/host` is only for Browse. Leave that part out and type the folder instead.
@@ -130,6 +131,23 @@ image's name above. That needs Docker's buildx, which comes with Docker's own pa
 the image says where the source of each is, in exactly the version that's there: `docker run --rm --entrypoint cat ghcr.io/link1565v2/stormkeeper /licences/SOURCES.txt`.
 
 Forgotten the password? `docker exec stormkeeper /app/StormKeeper reset-password`, then restart the container.
+
+# Restoring
+
+**Playlists** are put back from StormKeeper's page, installed or in Docker: on the Backups tab, choose Restore… beside a backup of playlists.
+Each is made as a new playlist, and what's in Plex now is never changed. Installed, this needs Python 3, which most systems have.
+
+**Everything, or the databases:** you choose which, and with everything, whether Plex's settings and sign-in are put back too or stay as they
+are now. The backup is copied beside Plex's folder and checked while Plex runs. Then Plex is stopped for a moment, the two are swapped, and
+Plex is started again. What was there is kept as `....before-restore-<date>`, so you can go back; delete it yourself once you're happy with Plex.
+
+- **Installed:** choose Restore… on the Backups tab. StormKeeper's own service can't write to Plex's folder or stop Plex, so it asks a second
+  one, `stormkeeper-restore`, which runs only then. The copying is done as Plex's own user; only stopping and starting Plex is done as root.
+- **In Docker:** StormKeeper's container has no control of Docker, so this is on the setup page. [Start the setup](#setting-it-up) again, and
+  choose Show the Backups under Put a Backup Back. StormKeeper's container is stopped while it's done, and started again after.
+- **Plex has to be able to stop.** Installed, it has to run as a service, as Plex's own packages do. Otherwise, stop Plex yourself first.
+- **A disk or shared folder of its own inside Plex's folder** (a separate `Cache` or `Metadata`, say) can't be swapped along, so StormKeeper says
+  so and changes nothing. Restoring only the databases mostly still works then. A folder that's a link to another disk is fine for the databases.
 
 # Stereo Sound
 

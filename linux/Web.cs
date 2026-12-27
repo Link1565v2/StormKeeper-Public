@@ -9,7 +9,7 @@ public static class Web
 {
     /// <summary>What belongs to this StormKeeper rather than to the backups.</summary>
     public class Server { public string PlexUrl { get; set; } public List<string> Media { get; set; } }
-    const string ServerFile = "server.json";
+    public const string ServerFile = "server.json";
 
     /// <summary>What Settings shows and saves. The rest of the shared Settings (stopping Plex) isn't on Linux yet, so it can't be set; Stereo Sound's are on its own tab.</summary>
     public record Prefs(string Folder, string PlaylistFolder, Schedule Full, Schedule Database, Schedule Playlists, int KeepFull, int KeepDatabase, int KeepPlaylists,
@@ -71,7 +71,7 @@ public static class Web
                 await c.Response.WriteAsJsonAsync(new { error = e.Message });
             }
         });
-        foreach (var (at, name, type) in new[] { ("/", page + ".html", "text/html"), ("/" + page + ".js", page + ".js", "text/javascript"), ("/common.js", "common.js", "text/javascript"), ("/stereo.js", "stereo.js", "text/javascript"), ("/style.css", "style.css", "text/css"), ("/mark.svg", "mark.svg", "image/svg+xml") })
+        foreach (var (at, name, type) in new[] { ("/", page + ".html", "text/html"), ("/" + page + ".js", page + ".js", "text/javascript"), ("/common.js", "common.js", "text/javascript"), ("/stereo.js", "stereo.js", "text/javascript"), ("/restore.js", "restore.js", "text/javascript"), ("/style.css", "style.css", "text/css"), ("/mark.svg", "mark.svg", "image/svg+xml") })
         {
             using var s = typeof(Web).Assembly.GetManifestResourceStream("web/" + name);
             var m = new MemoryStream(); s.CopyTo(m); var bytes = m.ToArray();
@@ -150,7 +150,7 @@ public static class Web
                 busy = runner.Busy, stage = p.Stage, amounts, part = p.Total > 0 ? Math.Clamp(p.Done / (double)p.Total, 0, 1) : (double?)null,
                 canCancel = runner.CanCancel, cancelling = runner.Cancelling,
                 last = last is var (title, text, good, at) ? new { title, text, good, at = Text.When(at) } : null,
-                jobs = Enum.GetValues<Kind>().Select(k =>
+                container = Os.InContainer, jobs = Enum.GetValues<Kind>().Select(k =>
                 {
                     var j = runner.State.For(k); var next = runner.Next(k);
                     return new { kind = k, ran = j.LastRun != null, lastRun = Text.When(j.LastRun), j.Ok, j.Message, next = next == null ? "Not scheduled" : next <= DateTime.Now ? "Soon" : Text.When(next) };
@@ -222,19 +222,23 @@ public static class Web
             using var api = new PlexApi();
             return api.All("/playlists", ct).Select(l => new { id = PlexApi.Get(l, "ratingKey"), title = PlexApi.Get(l, "title") }).ToList();
         });
+        RestoreWeb.Map(app, runner, (title, text, good) => last = (title, text, good, DateTime.Now));
         StereoWeb.Map(app, runner, server, () => Store.Save(ServerFile, server));
         app.MapGet("/api/log", () => new { text = Log.Tail() });
 
         Log.Write($"StormKeeper {Program.Version} started");
         if (Os.InContainer && Mounts.Of(Env.Data)?.Top == "/") Log.Write($"Warning: {Env.Data} isn't shared or kept in a volume, so the settings and password are lost when this container is made again.");
         if (!door.Chosen) SayCode(door.Code, "Welcome to StormKeeper. It needs a password before it can be used.", port);
-        runner.ClearUp();
+        // (a restore goes on, or ended, while StormKeeper was started again: said now)
+        if (!Os.InContainer && Restoring.Unsaid() != null) Restoring.Start(runner, null, (text, good) => last = ("Restore", text, good, DateTime.Now));
+        else runner.ClearUp();
         Look();
         using var clock = new Timer(_ => { try { runner.Tick(DateTime.Now); } catch (Exception e) { Log.Write("The schedule: " + e.Message); } }, null, 10_000, 10_000);
         // (Docker gives ten seconds, and the installed service twenty: a backup part way is cancelled and cleared, and what can't be in time is at the next start)
         app.Lifetime.ApplicationStopping.Register(() =>
         {
             clock.Change(Timeout.Infinite, Timeout.Infinite);
+            Restoring.Leaving = true;
             if (!runner.Close()) runner.Cancel();
             for (int i = 0; i < 70 && runner.Busy != null; i++) Thread.Sleep(100);
             Log.Write("StormKeeper stopped");

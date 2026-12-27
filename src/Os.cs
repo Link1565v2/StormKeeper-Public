@@ -33,6 +33,13 @@ public static partial class Os
     /// <summary>Anything else against a folder for backups that can be written to.</summary>
     public static string WhyNotFolder(string folder) => null;
 
+    /// <summary>The folder itself, where it's a link to one (only followed on Linux).</summary>
+    public static string Behind(string folder) => folder;
+
+    /// <summary>The Python that comes with StormKeeper, for reading playlists.</summary>
+    public static string Python(string matching) => Path.Combine(matching, @"python\python.exe") is var py && File.Exists(py) ? py : null;
+    public static string NoPython(string matching) => $"The part that reads playlists isn't in {matching}. Install StormKeeper again.";
+
     /// <summary>A file that can be copied (Linux has other things among them).</summary>
     public static bool Ordinary(string file) => true;
 

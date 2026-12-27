@@ -82,12 +82,53 @@ media() {
     echo "Done. Now add $folder on the page, under Stereo Sound."
 }
 
+# ---- for a restore (stormkeeper-restore.service). What was stopped is noted where only root can write.
+stopped=/run/stormkeeper-plex-stopped folder_was=/run/stormkeeper-plex-folder
+# Every Plex running as StormKeeper's user, outside containers: its process, then its service ("-" for none of Plex's).
+plexes() {
+    who=$(id -u "$(setting STORMKEEPER_USER)" 2>/dev/null) || who=$(setting STORMKEEPER_USER)
+    for p in /proc/[0-9]*; do
+        [ "$(cat "$p/comm" 2>/dev/null)" = "Plex Media Serv" ] && [ "$(stat -c %u "$p" 2>/dev/null)" = "$who" ] || continue
+        [ "$(readlink "$p/ns/pid")" = "$(readlink /proc/1/ns/pid)" ] || continue
+        u=$(sed -n 's|.*/\([A-Za-z0-9:_.@\\-]*[Pp][Ll][Ee][Xx][A-Za-z0-9:_.@\\-]*\.service\)$|\1|p' "$p/cgroup" 2>/dev/null | head -n 1)
+        echo "${p#/proc/} ${u:--}"
+    done
+}
+plex_stop() {
+    rm -f -- /run/stormkeeper-plex-stopped /run/stormkeeper-plex-folder
+    stat -c %i -- "$(setting PLEX_DATA)" >"$folder_was" 2>/dev/null
+    units=$(plexes | sed 's/^[0-9]* //' | sort -u)
+    case "
+$units
+" in *"
+-
+"*) fail "Plex is running, but not as a service, so it can't be stopped from here. Nothing was changed." ;; esac
+    [ -n "$units" ] || { echo "Plex wasn't running."; return 0; }
+    printf '%s\n' "$units" >"$stopped"
+    for u in $units; do echo "Stopping $u"; systemctl stop -- "$u" || fail "$u couldn't be stopped. Nothing was changed."; done
+    n=0
+    while [ -n "$(plexes)" ]; do n=$((n + 1)); [ $n -lt 60 ] || fail "Plex is still running, or was started again. Nothing was changed."; sleep 1; done
+}
+plex_start() {
+    [ -s "$stopped" ] || return 0
+    # (3: what was there couldn't be put back, and Plex would make an empty library. StormKeeper's page says what to do)
+    if [ "${EXIT_STATUS:-}" = 3 ]; then rm -f -- /run/stormkeeper-plex-stopped; echo "Plex has been left stopped. StormKeeper's page says why."; return 0; fi
+    while read -r u; do echo "Starting $u"; systemctl start -- "$u" || echo "$u couldn't be started. Look at: systemctl status $u" >&2; done <"$stopped"
+    rm -f -- /run/stormkeeper-plex-stopped
+}
+after_restore() {
+    was=$(cat "$folder_was" 2>/dev/null); rm -f -- /run/stormkeeper-plex-folder
+    # (Plex's folder is another one now, and StormKeeper's service was only kept from writing in the old one)
+    [ -n "$was" ] && [ "$was" != "$(stat -c %i -- "$(setting PLEX_DATA)" 2>/dev/null)" ] || return 0
+    systemctl --no-block try-restart stormkeeper
+}
+
 code() { journalctl -q --no-pager -o cat -u stormkeeper "_SYSTEMD_INVOCATION_ID=$(systemctl show -p InvocationID --value stormkeeper)" 2>/dev/null | sed -n 's/.*enter the code:  \([A-Z0-9-]*\).*/\1/p' | tail -n 1; }
 
 main() {
     case "${1:-}" in
         status) exec systemctl --no-pager status stormkeeper ;;
-        log) exec journalctl --no-pager -n 200 -u stormkeeper ;;
+        log) exec journalctl --no-pager -n 200 -u stormkeeper -u stormkeeper-restore ;;
         restart) root restart; systemctl restart stormkeeper ;;
         code)
             root code
@@ -104,6 +145,9 @@ main() {
             root "folder <path>"; [ $# = 2 ] || fail "Which folder? sudo stormkeeper folder /mnt/backups/plex"
             prepare "$(setting STORMKEEPER_USER)" "$(setting STORMKEEPER_GROUP)" "$2" "$(setting PLEX_DATA)" && echo "Now choose it in StormKeeper's Settings." ;;
         media) root "media <folder>"; shift; media "$@" ;;
+        plex-stop) root plex-stop; plex_stop ;;                          # (these three are the restore's)
+        plex-start) root plex-start; plex_start ;;
+        after-restore) root after-restore; after_restore ;;
         prepare) root prepare; prepare "$2" "$3" "$4" "$5" ;;              # (the installer's)
         uninstall)
             root uninstall
@@ -112,8 +156,9 @@ main() {
             if [ -n "$all" ]; then echo "Its settings and password go too."; else echo "Its settings are kept, for if you install it again (--settings-too takes them away as well)."; fi
             printf 'Uninstall it? [y/N] '; read -r yes || yes=
             case "$yes" in [yY]*) ;; *) echo "Nothing was changed."; return 0 ;; esac
-            systemctl disable --now stormkeeper >/dev/null 2>&1
-            rm -f -- /etc/systemd/system/stormkeeper.service; rm -rf -- /opt/stormkeeper; systemctl daemon-reload
+            if systemctl is-active -q stormkeeper-restore || [ "$(systemctl is-active stormkeeper-restore)" = activating ]; then fail "A backup is being put back just now. Wait until that's done."; fi
+            systemctl disable --now stormkeeper-restore.path stormkeeper >/dev/null 2>&1
+            rm -f -- /etc/systemd/system/stormkeeper.service /etc/systemd/system/stormkeeper-restore.service /etc/systemd/system/stormkeeper-restore.path; rm -rf -- /opt/stormkeeper; systemctl daemon-reload
             [ -z "$all" ] || rm -rf -- /etc/stormkeeper.conf /var/lib/stormkeeper
             rm -f -- /usr/local/bin/stormkeeper
             echo "StormKeeper is gone." ;;

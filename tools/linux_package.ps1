@@ -46,7 +46,7 @@ foreach ($arch in $For) {
     $tar = [Formats.Tar.TarWriter]::new($gz, [Formats.Tar.TarEntryFormat]::Pax, $false)
     try {
         foreach ($s in 'install.sh', 'stormkeeper.sh') { Add-Entry $tar $s (Get-LinuxText "$root\linux\native\$s") $runs }
-        Add-Entry $tar 'stormkeeper.service' (Get-LinuxText "$root\linux\native\stormkeeper.service") $plain
+        foreach ($s in 'stormkeeper.service', 'stormkeeper-restore.service', 'stormkeeper-restore.path') { Add-Entry $tar $s (Get-LinuxText "$root\linux\native\$s") $plain }
         Add-Entry $tar 'built-for' ([Text.Encoding]::UTF8.GetBytes("$arch`n")) $plain
         # (its links to the rest of the guide go to GitHub: the rest isn't in here)
         $readme = [Text.Encoding]::UTF8.GetString((Get-LinuxText "$root\linux\README.md")).Replace('](../', '](https://github.com/Link1565v2/StormKeeper-Public/blob/main/')

@@ -45,8 +45,8 @@ public static class Matcher
 
     static T Ask<T>(object ask, CancellationToken ct)
     {
-        string py = System.IO.Path.Combine(Folder, @"python\python.exe"), script = System.IO.Path.Combine(Folder, "match.py");
-        if (!File.Exists(py) || !File.Exists(script)) throw new BackupException($"The part that reads playlists isn't in {Folder}. Install StormKeeper again.");
+        string py = Os.Python(Folder), script = System.IO.Path.Combine(Folder, "match.py");
+        if (py == null || !File.Exists(script)) throw new BackupException(Os.NoPython(Folder));
         var psi = new ProcessStartInfo(py) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
         foreach (var a in new[] { "-I", "-B", script }) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi);

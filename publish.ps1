@@ -30,7 +30,11 @@ Expand-Archive $zip "$m\python"
 $tmp = "$m\stormamp.zip"
 git -C $StormAmp archive --format=zip -o $tmp HEAD matcher.py textsearch.py parsers.py LICENSE
 if ($LASTEXITCODE) { throw "StormAmp's matcher couldn't be copied" }
-Expand-Archive $tmp $m; Remove-Item $tmp; Rename-Item "$m\LICENSE" 'StormAmp LICENSE.txt'
+Expand-Archive $tmp $m; Remove-Item $tmp
+# (the Linux version is built from copies of them in matching\stormamp: kept the same, and to be committed if that changed any)
+foreach ($f in 'matcher.py', 'textsearch.py', 'parsers.py') { Copy-Item "$m\$f" "$PSScriptRoot\matching\stormamp\$f" }
+if (git -C $PSScriptRoot status --porcelain -- matching/stormamp) { Write-Warning "StormAmp's matcher has changed: commit matching\stormamp and make the Linux downloads again before a release" }
+Rename-Item "$m\LICENSE" 'StormAmp LICENSE.txt'
 Set-Content "$m\from.txt" "matcher.py, textsearch.py and parsers.py are StormAmp's, from its commit $(git -C $StormAmp rev-parse --short HEAD)"
 Copy-Item "$PSScriptRoot\matching\match.py" $m
 '{"do":"read","files":[]}' | & "$m\python\python.exe" -I -B "$m\match.py"
