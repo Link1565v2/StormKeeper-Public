@@ -304,9 +304,10 @@ public static class SetupHelper
         });
         app.MapPost("/api/try", (Plan p) => { lock (gate) return Try(docker, p); });
         app.MapPost("/api/compose", (Plan p) => new { text = Compose(p, Image(docker), Join(docker, p), Ticked(docker.Look(p.Plex), p)) });
+        var restore = new RestoreDocker(docker, Name, () => Image(docker));
         app.MapPost("/api/make", (Plan p) =>
         {
-            lock (gate) Make(docker, p);
+            lock (gate) { if (restore.Busy) throw new BackupException("A backup is being put back. Wait until that's done."); Make(docker, p); }
             Console.WriteLine($"StormKeeper is set up, and answers on port {p.Port}. This setup closes by itself in a moment.");
             string code = null;
             for (int i = 0; i < 15 && code == null; i++, Thread.Sleep(1000))
@@ -318,6 +319,11 @@ public static class SetupHelper
             }
             return new { port = p.Port, code };
         });
+        app.MapGet("/api/backups", () => { lock (gate) return restore.List(); });
+        app.MapPost("/api/restore", (Restoring.Wanted w) => { lock (gate) restore.Start(w); });
+        app.MapGet("/api/restoring", () => restore.Now());
+        app.MapPost("/api/restore-cancel", () => restore.Cancel());
+        app.Lifetime.ApplicationStopping.Register(restore.Finish);
         app.MapPost("/api/close", () => { _ = Task.Run(async () => { await Task.Delay(500); app.Lifetime.StopApplication(); }); });
         Web.SayCode(door.Code, "StormKeeper's setup is ready. It has control of Docker while it's open, so close it when you're done.", port);
         app.Run();

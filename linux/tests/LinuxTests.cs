@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using PlexBackupApp;
 
-// On Linux, not as root, in an empty folder:   LinuxTests <folder> [files|languages|stereo]
+// On Linux, not as root, in an empty folder:   LinuxTests <folder> [files|restore|languages|stereo]
 // With "owner <film>" it does that one film, which is somebody else's, in a folder this user may write in.
 static partial class Tests
 {
@@ -29,6 +29,7 @@ static partial class Tests
         try
         {
             if (what is null or "files") Files_(Path.Combine(root, "files"));
+            if (what is null or "restore") RestoreTests(Path.Combine(root, "restore"));
             if (what is null or "languages") LanguageTests(Path.Combine(root, "languages"));
             if (what is null or "stereo") StereoTests(Path.Combine(root, "stereo"), null);
         }
@@ -84,7 +85,7 @@ static partial class Tests
             Check("a chosen folder that's away doesn't stop the settings being saved, but can't be added", StereoWeb.Refused(new() { away }, new() { away }) == null && StereoWeb.Refused(new() { away }, new())?.Contains("isn't there") == true);
         }
         finally { Os.Media = media; }
-        using (var p = Process.Start(new ProcessStartInfo("cat", "/dev/zero") { RedirectStandardOutput = true }))
+        using (var p = Process.Start(new ProcessStartInfo("dd", "if=/dev/zero bs=64k") { RedirectStandardOutput = true }))
         {
             ulong? a = Os.Moved(p); p.StandardOutput.BaseStream.ReadExactly(new byte[1 << 20]); Thread.Sleep(50); ulong? b = Os.Moved(p); Thread.Sleep(300); ulong? c = Os.Moved(p); Thread.Sleep(300); ulong? d = Os.Moved(p);
             p.Kill();

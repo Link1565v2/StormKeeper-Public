@@ -61,11 +61,11 @@ public class Docker : IDisposable
     public void Connect(string network, string id) => Do(HttpMethod.Post, $"/networks/{E(network)}/connect", new JsonObject { ["Container"] = id });
     public string Create(string name, JsonNode what) => JsonNode.Parse(Do(HttpMethod.Post, "/containers/create?name=" + E(name), what))["Id"].GetValue<string>();
     public void Start(string id) => Do(HttpMethod.Post, $"/containers/{E(id)}/start");
-    public void Stop(string id) => Do(HttpMethod.Post, $"/containers/{E(id)}/stop?t=20");
+    public void Stop(string id, int seconds = 20) => Do(HttpMethod.Post, $"/containers/{E(id)}/stop?t={seconds}");
     public void Rename(string id, string to) => Do(HttpMethod.Post, $"/containers/{E(id)}/rename?name={E(to)}");
     /// <summary>Never its volumes (v=1): one attached to Plex's container counts Plex's among its own.</summary>
     public void Remove(string id) => Do(HttpMethod.Delete, $"/containers/{E(id)}?force=1");
     public int Wait(string id) => JsonNode.Parse(Do(HttpMethod.Post, $"/containers/{E(id)}/wait"))["StatusCode"].GetValue<int>();
     /// <summary>(Of one made with a terminal: otherwise Docker mixes its own bytes in.)</summary>
-    public string Said(string id) => Do(HttpMethod.Get, $"/containers/{E(id)}/logs?stdout=1&stderr=1");
+    public string Said(string id, int last = 0) => Do(HttpMethod.Get, $"/containers/{E(id)}/logs?stdout=1&stderr=1&tail={(last > 0 ? last.ToString() : "all")}");
 }

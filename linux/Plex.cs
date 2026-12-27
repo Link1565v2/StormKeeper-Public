@@ -119,12 +119,22 @@ public static class Plex
 
     public static string CheckDatabase(string file, CancellationToken ct) => DbCheck.Fault(file, ct);
 
-    // ---- not on Linux yet: restoring, and stopping and starting Plex
-    const string NotYet = "The Linux version can't do that yet.";
-    public static void Stop() => throw new BackupException(NotYet);
-    public static void Start() => throw new BackupException(NotYet);
-    public static void ExportRegistry(string file) => throw new BackupException(NotYet);
-    public static void ImportRegistry(string file) => throw new BackupException(NotYet);
+    // StormKeeper itself never stops or starts Plex here: for a restore, systemd does (native/stormkeeper-restore.service), or
+    // the Docker setup. This only makes sure it was done.
+    public static void Stop()
+    {
+        string db = Path.Combine(Databases, LibraryDb);
+        for (int i = 0; IsRunning || DbCheck.InUse(db); i++)
+        {
+            if (i == 20) throw new BackupException("Plex is still running, so nothing was changed. Is something else starting it again?");
+            Thread.Sleep(1000);
+        }
+    }
+    public static void Start() { }
+
+    // (Plex's settings are a file in its data folder here: Restoring.cs sees to those)
+    public static void ExportRegistry(string file) { }
+    public static void ImportRegistry(string file) { }
 }
 
 public static class PlexStopped

@@ -3,6 +3,7 @@
 !LICENSE
 !src/*.cs
 !linux
+!matching
 linux/bin
 linux/obj
 linux/tests

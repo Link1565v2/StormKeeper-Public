@@ -1,0 +1,11 @@
+# Made by StormKeeper's installer. Begins a restore once StormKeeper's page has written down what's wanted.
+[Unit]
+Description=StormKeeper, watching for a backup to put back
+Documentation=https://github.com/Link1565v2/StormKeeper-Public/blob/main/linux/README.md
+
+[Path]
+PathExists=/var/lib/stormkeeper/restore-wanted.json
+Unit=stormkeeper-restore.service
+
+[Install]
+WantedBy=multi-user.target

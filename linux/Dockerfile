@@ -7,14 +7,15 @@ COPY linux/StormKeeper.Linux.csproj linux/
 RUN dotnet restore linux/StormKeeper.Linux.csproj -a $TARGETARCH
 COPY src/ src/
 COPY linux/ linux/
+COPY matching/ matching/
 COPY branding/stormkeeper-mark.svg branding/
 RUN dotnet publish linux/StormKeeper.Linux.csproj -c Release -a $TARGETARCH --no-restore --self-contained false -p:DebugType=none -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 # (what start.sh and the schedules need; the build stops here if the base image ever loses them)
 RUN test -d /usr/share/zoneinfo/Europe && command -v setpriv
-# (for Stereo Sound)
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# (FFmpeg for Stereo Sound, Python for restoring playlists)
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3 && rm -rf /var/lib/apt/lists/*
 # (what's in here besides StormKeeper and .NET is Ubuntu's, FFmpeg and its libraries among it: where the source of each is, as
 # their licences ask. Launchpad keeps every version)
 RUN mkdir /licences && { echo "The programs in this image besides StormKeeper and .NET are Ubuntu's, unchanged. FFmpeg and some of its libraries are under the GNU GPL."; \

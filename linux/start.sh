@@ -6,6 +6,8 @@ if [ "$1" = setup ] || [ "$(id -u)" != 0 ]; then exec /app/StormKeeper "$@"; fi
 owner=
 for d in "$PLEX_DATA" "/config/Library/Application Support/Plex Media Server" "/config/Plex Media Server" "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server"; do
     if [ -n "$d" ] && [ -f "$d/Preferences.xml" ]; then owner=$(stat -c '%u %g' "$d/Preferences.xml"); break; fi
+    # (its settings are gone, say, and a backup is to be put back)
+    if [ -z "$owner" ] && [ -n "$d" ] && [ -d "$d" ]; then owner=$(stat -c '%u %g' "$d"); fi
 done
 uid="${PUID:-${owner% *}}"; gid="${PGID:-${owner#* }}"
 uid="${uid:-1000}"; gid="${gid:-1000}"
