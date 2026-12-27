@@ -93,7 +93,8 @@ Banner 1280 320 260 124 'stormkeeper-banner.png'
 Banner 1280 640 330 124 'stormkeeper-social.png'
 
 # The small ones, up to 48 dots, are just the castle and the bolt, as large as they'll go, with nothing behind them (as StormDock's
-# are). The castle's straight edges are put on whole dots, so they're sharp, and the gap round the bolt is never too thin to see.
+# are). The castle's straight edges are put on whole dots, so they're sharp, and the gap round the bolt is
+# see-through and as wide as StormDock's: wider than in the svg, and more so in the tiniest.
 # $edge: a thin dark line round it, so the white castle shows on a light background too; on a dark one it can't be seen.
 Add-Type -AssemblyName PresentationCore, WindowsBase
 $paths = @{}; ([xml](Get-Content "$out\stormkeeper-mark.svg" -Raw)).svg.path | ForEach-Object { $paths[$_.id] = $_.d }
@@ -114,10 +115,10 @@ function Small($size, $colour, [switch]$edge) {
     $y = 143, 256, 452, 510, 720, 849, 880; $toY = $y | ForEach-Object { $in + [Math]::Round(($_ - 143) * $h / 737, [MidpointRounding]::AwayFromZero) }
     $toY[5] = [Math]::Min($toY[5], $toY[6] - 1)
     $b = Lines 'bolt' (187, 837) ($left, ($left + $w)) (143, 880) ($in, ($in + $h))
-    $gap = [Math]::Max(.75, $size * .026)
-    $c = [Windows.Media.CombinedGeometry]::new('Exclude', (Lines 'castle' $x $toX $y $toY), (Wider $b $gap))
+    $gap = $size * $(if ($size -le 24) { .068 } else { .043 }); $around = Wider $b $gap
+    $c = [Windows.Media.CombinedGeometry]::new('Exclude', (Lines 'castle' $x $toX $y $toY), $around)
     $v = [Windows.Media.DrawingVisual]::new(); $d = $v.RenderOpen()
-    if ($edge) { $d.DrawGeometry((Paint $ink), $null, (Wider ([Windows.Media.CombinedGeometry]::new('Union', $c, $b)) $in)) }
+    if ($edge) { $d.DrawGeometry((Paint $ink), $null, [Windows.Media.CombinedGeometry]::new('Exclude', (Wider $c $in), (Wider $b ($gap + .7)))) }      # (a little short of the gap, or a grey line shows in it)
     $d.DrawGeometry((Paint $colour), $null, $c); $d.DrawGeometry((Paint $orange), $null, $b); $d.Close()
     $t = [Windows.Media.Imaging.RenderTargetBitmap]::new($size, $size, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $t.Render($v)
     $e = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($t))
