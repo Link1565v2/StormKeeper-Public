@@ -75,7 +75,7 @@ class P { static int Main() {
 if ($LASTEXITCODE) { throw 'The stand-in failed' }
 Copy-Item "$env:SystemRoot\System32\where.exe" "$stock\dist\StormKeeper.exe"
 'x' | Set-Content "$stock\dist\matching\x.txt"; 'x' | Set-Content "$stock\dist\ffmpeg\x.txt"
-Copy-Item "$root\setup.iss" $stock; Copy-Item "$root\src\app.ico" "$stock\src"
+Copy-Item "$root\setup.iss" $stock; Copy-Item "$root\src\app.ico", "$root\src\light.ico" "$stock\src"
 $port = Get-Random -Minimum 20000 -Maximum 40000
 $real = Get-Content "$root\tools\dotnet.iss"
 function Build($name, $url, $sha, $arg = '/DDotNetArgs=/install /quiet /norestart') {

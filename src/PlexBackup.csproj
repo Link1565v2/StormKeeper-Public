@@ -19,5 +19,7 @@
   <ItemGroup>
     <AssemblyMetadata Include="Built" Value="$(BuiltAt)" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="small.ico" LogicalName="small.ico" />
+    <EmbeddedResource Include="small-dark.ico" LogicalName="small-dark.ico" />
   </ItemGroup>
 </Project>

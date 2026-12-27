@@ -25,7 +25,7 @@ static class Program
     static void Stuck(string text)
     {
         if (Env.NoIcon) return;
-        using var icon = new NotifyIcon { Icon = new Icon(typeof(Program).Assembly.GetManifestResourceStream("app.ico"), SystemInformation.SmallIconSize), Text = "StormKeeper", Visible = true };
+        using var icon = new NotifyIcon { Icon = AppIcon.ForTray(), Text = "StormKeeper", Visible = true };
         icon.ShowBalloonTip(20_000, "StormKeeper", text.Length > 250 ? text[..249] + "…" : text, ToolTipIcon.Warning);
         for (var until = DateTime.Now.AddSeconds(20); DateTime.Now < until; Thread.Sleep(50)) Application.DoEvents();
     }
@@ -75,8 +75,8 @@ class Tray : ApplicationContext
 
     public Tray(EventWaitHandle show, EventWaitHandle quit, EventWaitHandle refused, bool hidden, bool updated)
     {
-        var picture = new Icon(typeof(Program).Assembly.GetManifestResourceStream("app.ico"));
-        form = new MainForm(runner, updates, Quit, TryUpdate) { Icon = picture };
+        form = new MainForm(runner, updates, Quit, TryUpdate) { Icon = AppIcon.Whole() };
+        AppIcon.On(form);
         Theme.Watch(form);
         _ = form.Handle;                        // (made now, so other threads can reach it while it's hidden)
         var menu = new ContextMenuStrip();
@@ -111,7 +111,8 @@ class Tray : ApplicationContext
             cancel.Enabled = !runner.Cancelling;
             cancel.Text = runner.Cancelling ? "Cancelling…" : "Cancel";
         };
-        icon = new NotifyIcon { Icon = new Icon(picture, SystemInformation.SmallIconSize), Text = "StormKeeper", ContextMenuStrip = menu, Visible = !Env.NoIcon };
+        icon = new NotifyIcon { Icon = AppIcon.ForTray(), Text = "StormKeeper", ContextMenuStrip = menu, Visible = !Env.NoIcon };
+        AppIcon.Watch(form, icon);
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) form.Open(); };
         icon.BalloonTipClicked += (_, _) => { form.Open(); if (aboutUpdate && !Asking) form.OpenUpdates(); };
         runner.Told += (title, text, good) => form.BeginInvoke(() => Balloon(title, text, good, false));
@@ -119,7 +120,7 @@ class Tray : ApplicationContext
         runner.Changed += () => form.BeginInvoke(Tip);
         ThreadPool.RegisterWaitForSingleObject(show, (_, _) => { try { form.BeginInvoke(form.Open); } catch (InvalidOperationException) { } }, null, -1, false);
         ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => { try { form.BeginInvoke(() => { if (!QuitIfIdle()) refused.Set(); }); } catch (InvalidOperationException) { } }, null, -1, false);
-        clock.Tick += (_, _) => { runner.Tick(DateTime.Now); updates.Tick(DateTime.Now); TryUpdate(); Tip(); };
+        clock.Tick += (_, _) => { runner.Tick(DateTime.Now); updates.Tick(DateTime.Now); TryUpdate(); Tip(); AppIcon.Look(); };
         clock.Start();
         Log.Write("StormKeeper started");
         runner.ClearUp();
