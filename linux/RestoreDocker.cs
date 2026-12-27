@@ -145,9 +145,10 @@ public class RestoreDocker(Docker docker, string name, Func<string> image)
 
     public object Now()
     {
+        // (a step says it's finished before Plex's container and StormKeeper's are started again)
         lock (gate) return now == null ? new { none = true } : new
         {
-            busy = !now.Finished, stage = cancel && !now.Finished && !swapping ? "Cancelling…" : now.Stage, amounts = now.Total > 0 ? $"{Text.Size(now.Done)} of {Text.Size(now.Total)}" : "",
+            busy = !now.Finished || Busy, stage = now.Finished ? "Starting Plex again…" : cancel && !swapping ? "Cancelling…" : now.Stage, amounts = now.Total > 0 ? $"{Text.Size(now.Done)} of {Text.Size(now.Total)}" : "",
             part = now.Total > 0 ? Math.Clamp(now.Done / (double)now.Total, 0, 1) : (double?)null, canCancel = !swapping && !cancel, now.Good, now.Text
         };
     }

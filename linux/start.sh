@@ -17,4 +17,9 @@ mkdir -p "$data"
 # (a new, empty folder that Docker or the setup made as root; one with anything in it is left as it is)
 if [ -d /backups ] && [ "$(stat -c %u /backups)" = 0 ] && [ -z "$(ls -A /backups 2>/dev/null)" ]; then chown "$uid:$gid" /backups 2>/dev/null || true; fi
 [ "$uid" = 0 ] && exec /app/StormKeeper "$@"
+# Putting a backup back, in a container made only for that: Plex's image makes the folder above Plex's own as root, so its user can't
+# swap Plex's folder there. Allowed past that, still as that user, so what's made is theirs and nobody's folders change hands.
+case "$1" in restore-copy|restore-swap|restore-clear)
+    exec setpriv --reuid "$uid" --regid "$gid" --clear-groups --inh-caps +dac_override --ambient-caps +dac_override /app/StormKeeper "$@";;
+esac
 exec setpriv --reuid "$uid" --regid "$gid" --clear-groups /app/StormKeeper "$@"

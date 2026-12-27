@@ -41,9 +41,16 @@ public static class Restoring
         var inside = Mounts.All().Select(m => m.Top).FirstOrDefault(m => m == target || m.StartsWith(target + "/", StringComparison.Ordinal));
         if (inside != null) return $"{inside} is a disk or a shared folder of its own, inside what would be swapped, so StormKeeper can't put this back by itself." + (everything && !UnderDatabases(inside) ? " Restoring only the databases would still work." : "");
         if (!Directory.Exists(parent)) return $"Plex's folder isn't there: {parent}. Start Plex once first, so that it makes it.";
-        if (!Os.CanWriteIn(parent)) return $"StormKeeper isn't allowed to write in {parent}, which has to belong to the user Plex runs as.";
-        if (Directory.Exists(target) && !Os.CanWriteIn(target)) return $"StormKeeper isn't allowed to change {target}, which has to belong to the user Plex runs as.";
+        if (!CanMakeIn(parent)) return $"StormKeeper isn't allowed to write in {parent}, which has to belong to the user Plex runs as.";
+        if (Directory.Exists(target) && !CanMakeIn(target)) return $"StormKeeper isn't allowed to change {target}, which has to belong to the user Plex runs as.";
         return null;
+    }
+    /// <summary>Found out by trying: in Docker this may be let past what the folder's own permissions say (start.sh), which asking doesn't tell.</summary>
+    static bool CanMakeIn(string folder)
+    {
+        string d = Path.Combine(folder, ".stormkeeper-try-" + Guid.NewGuid().ToString("N")[..8]);
+        try { Directory.CreateDirectory(d); Directory.Delete(d); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
     static bool UnderDatabases(string path) => path == RestoreJob.Target(false) || path.StartsWith(RestoreJob.Target(false) + "/", StringComparison.Ordinal);
 
