@@ -1,4 +1,4 @@
-# Draws StormKeeper's branding from branding\stormkeeper-mark.svg: src\app.ico, and the other pictures in branding\ (the icon, the
+# Draws StormKeeper's branding from branding\stormkeeper-mark.svg: the icons in src\, and the other pictures in branding\ (the icon, the
 # mark, the logo, the README's banner, and the picture GitHub shows with a link). Run it again only to change them.
 # The mark is a castle cut by StormAmp's bolt, drawn by Codex to go with StormAmp's own; the colours and the heavy lettering are
 # StormAmp's too. "-dark" is for a light background. Needs Windows' Impact font.
@@ -27,17 +27,12 @@ $castle = Shape 'castle'; $bolt = Shape 'bolt'
 
 function Canvas($w, $h) { $b = [Drawing.Bitmap]::new([int]$w, [int]$h); $g = [Drawing.Graphics]::FromImage($b); $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'; $g.InterpolationMode = 'HighQualityBicubic'; $b, $g }
 
-# The mark in its own 1024 square, see-through. $gap: a wider space round the bolt than it's drawn with, for tiny ones.
-function Mark($size, $colour, $gap = 0) {
+# The mark in its own 1024 square, see-through.
+function Mark($size, $colour) {
     $big = [Math]::Max(1024, $size * 4)
     $b, $g = Canvas $big $big
     $g.ScaleTransform($big / 1024, $big / 1024)
     $g.FillPath([Drawing.SolidBrush]::new($colour), $castle)
-    if ($gap) {
-        $g.CompositingMode = 'SourceCopy'
-        $pen = [Drawing.Pen]::new([Drawing.Color]::FromArgb(0, $colour), 2 * $gap); $pen.MiterLimit = 3; $g.DrawPath($pen, $bolt)
-        $g.CompositingMode = 'SourceOver'
-    }
     $g.FillPath([Drawing.SolidBrush]::new($orange), $bolt)
     $g.Dispose()
     $s, $g = Canvas $size $size
@@ -47,14 +42,11 @@ function Mark($size, $colour, $gap = 0) {
 
 function Icon($size) {
     $b, $g = Canvas $size $size
-    $small = $size -le 32
     $e = $size / 1024; $d = 400 * $e; $far = $size - $d
     $p = [Drawing.Drawing2D.GraphicsPath]::new(); $p.AddArc(0, 0, $d, $d, 180, 90); $p.AddArc($far, 0, $d, $d, 270, 90); $p.AddArc($far, $far, $d, $d, 0, 90); $p.AddArc(0, $far, $d, $d, 90, 90); $p.CloseFigure()
     $g.FillPath([Drawing.SolidBrush]::new($ink), $p)
-    # (in the tray it's drawn larger, with a wider gap, or the shapes run together)
-    $m = Mark 1024 $white $(if ($small) { 44 } else { 0 })
-    $w = $size * $(if ($small) { 1.14 } else { 1 }); $at = ($size - $w) / 2
-    $g.DrawImage($m, [Drawing.RectangleF]::new($at, $at, $w, $w)); $m.Dispose(); $g.Dispose()
+    $m = Mark 1024 $white
+    $g.DrawImage($m, [Drawing.RectangleF]::new(0, 0, $size, $size)); $m.Dispose(); $g.Dispose()
     $b
 }
 
@@ -100,10 +92,50 @@ function Banner($w, $h, $mark, $letters, $name) {
 Banner 1280 320 260 124 'stormkeeper-banner.png'
 Banner 1280 640 330 124 'stormkeeper-social.png'
 
-$sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
-$pngs = foreach ($s in $sizes) { $b = Icon $s; $m = [IO.MemoryStream]::new(); $b.Save($m, [Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); , $m.ToArray() }
-$o = [IO.MemoryStream]::new(); $w = [IO.BinaryWriter]::new($o); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
-$at = 6 + 16 * $sizes.Count
-for ($i = 0; $i -lt $sizes.Count; $i++) { $n = $sizes[$i] % 256; $w.Write([byte]$n); $w.Write([byte]$n); $w.Write([byte]0); $w.Write([byte]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$at); $at += $pngs[$i].Length }
-foreach ($p in $pngs) { $w.Write([byte[]]$p) }
-[IO.File]::WriteAllBytes("$root\src\app.ico", $o.ToArray())
+# The small ones, up to 48 dots, are just the castle and the bolt, as large as they'll go, with nothing behind them (as StormDock's
+# are). The castle's straight edges are put on whole dots, so they're sharp, and the gap round the bolt is never too thin to see.
+# $edge: a thin dark line round it, so the white castle shows on a light background too; on a dark one it can't be seen.
+Add-Type -AssemblyName PresentationCore, WindowsBase
+$paths = @{}; ([xml](Get-Content "$out\stormkeeper-mark.svg" -Raw)).svg.path | ForEach-Object { $paths[$_.id] = $_.d }
+function Fit($v, $from, $to) { for ($i = 1; $i -lt $from.Count - 1 -and $v -gt $from[$i]; $i++) { }; $to[$i - 1] + ($v - $from[$i - 1]) * ($to[$i] - $to[$i - 1]) / ($from[$i] - $from[$i - 1]) }
+function Lines($id, $x, $toX, $y, $toY) {
+    $script:nth = 0
+    [Windows.Media.Geometry]::Parse('F1 ' + [regex]::Replace($paths[$id], '-?[\d.]+', {
+        param($m) $v = [double]::Parse($m.Value, [cultureinfo]::InvariantCulture)
+        $(if ($script:nth++ % 2) { Fit $v $y $toY } else { Fit $v $x $toX }).ToString('0.####', [cultureinfo]::InvariantCulture) }))
+}
+function Wider($shape, $by) { $p = [Windows.Media.Pen]::new([Windows.Media.Brushes]::Black, 2 * $by); $p.MiterLimit = 3; [Windows.Media.CombinedGeometry]::new('Union', $shape, $shape.GetWidenedPathGeometry($p, .001, 'Absolute')) }
+function Paint($c) { [Windows.Media.SolidColorBrush]::new([Windows.Media.Color]::FromRgb($c.R, $c.G, $c.B)) }
+function Small($size, $colour, [switch]$edge) {
+    $in = $(if ($edge) { [Math]::Max(1, [Math]::Round($size / 32)) } else { 0 }); $h = $size - 2 * $in
+    $w = 2 * [Math]::Round(650 / 737 * $h / 2); $left = ($size - $w) / 2
+    # (where the castle's straight edges are in the svg, and the dots they go to)
+    $x = 187, 258, 301, 455, 524, 630, 723, 766, 837; $toX = $x | ForEach-Object { $left + [Math]::Round(($_ - 187) * $w / 650, [MidpointRounding]::AwayFromZero) }
+    $y = 143, 256, 452, 510, 720, 849, 880; $toY = $y | ForEach-Object { $in + [Math]::Round(($_ - 143) * $h / 737, [MidpointRounding]::AwayFromZero) }
+    $toY[5] = [Math]::Min($toY[5], $toY[6] - 1)
+    $b = Lines 'bolt' (187, 837) ($left, ($left + $w)) (143, 880) ($in, ($in + $h))
+    $gap = [Math]::Max(.75, $size * .026)
+    $c = [Windows.Media.CombinedGeometry]::new('Exclude', (Lines 'castle' $x $toX $y $toY), (Wider $b $gap))
+    $v = [Windows.Media.DrawingVisual]::new(); $d = $v.RenderOpen()
+    if ($edge) { $d.DrawGeometry((Paint $ink), $null, (Wider ([Windows.Media.CombinedGeometry]::new('Union', $c, $b)) $in)) }
+    $d.DrawGeometry((Paint $colour), $null, $c); $d.DrawGeometry((Paint $orange), $null, $b); $d.Close()
+    $t = [Windows.Media.Imaging.RenderTargetBitmap]::new($size, $size, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $t.Render($v)
+    $e = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($t))
+    $m = [IO.MemoryStream]::new(); $e.Save($m); , $m.ToArray()
+}
+function Large($size) { $b = Icon $size; $m = [IO.MemoryStream]::new(); $b.Save($m, [Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); , $m.ToArray() }
+
+function SaveIcon($name, $sizes, $draw) {
+    $pngs = foreach ($s in $sizes) { , (& $draw $s) }
+    $o = [IO.MemoryStream]::new(); $w = [IO.BinaryWriter]::new($o); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
+    $at = 6 + 16 * $sizes.Count
+    for ($i = 0; $i -lt $sizes.Count; $i++) { $n = $sizes[$i] % 256; $w.Write([byte]$n); $w.Write([byte]$n); $w.Write([byte]0); $w.Write([byte]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$at); $at += $pngs[$i].Length }
+    foreach ($p in $pngs) { $w.Write([byte[]]$p) }
+    [IO.File]::WriteAllBytes("$root\src\$name", $o.ToArray())
+}
+# app.ico is the program's own, seen on any background; the other two are for the tray and the window, which know what's behind them
+# (src\AppIcon.cs): a white castle for dark, a black one for light.
+SaveIcon 'app.ico' (16, 20, 24, 28, 32, 40, 48, 64, 128, 256) { param($s) $(if ($s -le 48) { Small $s $white -edge } else { Large $s }) }
+$all = 16, 20, 24, 28, 32, 36, 40, 48, 56, 64
+SaveIcon 'small.ico' $all { param($s) Small $s $white }
+SaveIcon 'small-dark.ico' $all { param($s) Small $s $ink }
