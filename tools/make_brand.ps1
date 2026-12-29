@@ -95,13 +95,14 @@ Banner 1280 640 330 124 'stormkeeper-social.png'
 # The small ones, up to 48 dots, are just the castle and the bolt, as large as they'll go, with nothing behind them (as StormDock's
 # are). The castle's straight edges are put on whole dots, so they're sharp, and the gap round the bolt is
 # see-through and as wide as StormDock's: wider than in the svg, and more so in the tiniest.
-# $edge: a thin line round it in the opposite colour, so it shows on the other background too; on its own it can't be seen.
+# $edge: a thin line round it in the opposite colour, so it shows on the other background too. The dark one is true
+# black, which can just be seen on Windows' dark greys, or the bolt would seem to stick out above the castle there.
 Add-Type -AssemblyName PresentationCore, WindowsBase
 $paths = @{}; ([xml](Get-Content "$out\stormkeeper-mark.svg" -Raw)).svg.path | ForEach-Object { $paths[$_.id] = $_.d }
 function Fit($v, $from, $to) { for ($i = 1; $i -lt $from.Count - 1 -and $v -gt $from[$i]; $i++) { }; $to[$i - 1] + ($v - $from[$i - 1]) * ($to[$i] - $to[$i - 1]) / ($from[$i] - $from[$i - 1]) }
-function Lines($id, $x, $toX, $y, $toY) {
+function Lines($id, $x, $toX, $y, $toY, $path = $paths[$id]) {
     $script:nth = 0
-    [Windows.Media.Geometry]::Parse('F1 ' + [regex]::Replace($paths[$id], '-?[\d.]+', {
+    [Windows.Media.Geometry]::Parse('F1 ' + [regex]::Replace($path, '-?[\d.]+', {
         param($m) $v = [double]::Parse($m.Value, [cultureinfo]::InvariantCulture)
         $(if ($script:nth++ % 2) { Fit $v $y $toY } else { Fit $v $x $toX }).ToString('0.####', [cultureinfo]::InvariantCulture) }))
 }
@@ -114,11 +115,17 @@ function Small($size, $colour, [switch]$edge) {
     $x = 187, 258, 301, 455, 524, 630, 723, 766, 837; $toX = $x | ForEach-Object { $left + [Math]::Round(($_ - 187) * $w / 650, [MidpointRounding]::AwayFromZero) }
     $y = 143, 256, 452, 510, 720, 849, 880; $toY = $y | ForEach-Object { $in + [Math]::Round(($_ - 143) * $h / 737, [MidpointRounding]::AwayFromZero) }
     $toY[5] = [Math]::Min($toY[5], $toY[6] - 1)
-    $b = Lines 'bolt' (187, 837) ($left, ($left + $w)) (143, 880) ($in, ($in + $h))
+    # (with the dark line round it, the bolt goes on up at its own slant, to start where the line does and not a dot below)
+    $bolt = $paths.bolt
+    if ($edge -and $colour -ne $ink) {
+        $up = $in * 737 / $h
+        $bolt = $bolt.Replace('M 586.20 143.00 L 739.17 143.00', [string]::Format([cultureinfo]::InvariantCulture, 'M 586.20 143.00 L {0:0.##} {2:0.##} L {1:0.##} {2:0.##} L 739.17 143.00', (586.2 + .603 * $up), (739.17 + .617 * $up), (143 - $up)))
+    }
+    $b = Lines 'bolt' (187, 837) ($left, ($left + $w)) (143, 880) ($in, ($in + $h)) $bolt
     $gap = $size * $(if ($size -le 24) { .068 } else { .043 }); $around = Wider $b $gap
     $c = [Windows.Media.CombinedGeometry]::new('Exclude', (Lines 'castle' $x $toX $y $toY), $around)
     $v = [Windows.Media.DrawingVisual]::new(); $d = $v.RenderOpen()
-    if ($edge) { $d.DrawGeometry((Paint $(if ($colour -eq $ink) { $white } else { $ink })), $null, [Windows.Media.CombinedGeometry]::new('Exclude', (Wider $c $in), (Wider $b ($gap + .7)))) }      # (a little short of the gap, or a grey line shows in it)
+    if ($edge) { $d.DrawGeometry((Paint $(if ($colour -eq $ink) { $white } else { [Drawing.Color]::Black })), $null, [Windows.Media.CombinedGeometry]::new('Exclude', (Wider $c $in), (Wider $b ($gap + .7)))) }      # (a little short of the gap, or a grey line shows in it)
     $d.DrawGeometry((Paint $colour), $null, $c); $d.DrawGeometry((Paint $orange), $null, $b); $d.Close()
     $t = [Windows.Media.Imaging.RenderTargetBitmap]::new($size, $size, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $t.Render($v)
     $e = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($t))
