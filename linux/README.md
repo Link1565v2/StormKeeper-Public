@@ -60,7 +60,7 @@ Tested on Debian 12 and 13 (x64) with Plex's own .deb. Not yet on Ubuntu, ARM64,
 Only for a Plex that's in Docker too. If Plex is installed, [install StormKeeper](#plex-installed-on-the-machine) instead.
 
 The image is `ghcr.io/link1565v2/stormkeeper`, for x64 and ARM64, made with each release. `latest` is the newest, and each version has
-its own too, such as `:1.18.0`.
+its own too, such as `:1.18.1`.
 
 ## Setting it up
 
