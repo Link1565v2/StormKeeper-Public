@@ -32,7 +32,7 @@ async function stereo(afresh) {
   sayState(s); doneList();
   if (stLoaded && !afresh) return;
   stLoaded = true; sound = s; const n = s.sound;
-  $('stOn').checked = n.on; $('stFrom').value = clock(n.from); $('stTo').value = clock(n.to); $('stAtOnce').value = n.atOnce; $('stKeep').value = n.keepDays; $('stConvert').checked = n.convert; $('stFirst').checked = n.first;
+  $('stOn').checked = n.on; $('stMissed').checked = n.sayMissed; $('stFrom').value = clock(n.from); $('stTo').value = clock(n.to); $('stAtOnce').value = n.atOnce; $('stKeep').value = n.keepDays; $('stConvert').checked = n.convert; $('stFirst').checked = n.first;
   $('stLevel').value = [...$('stLevel').options].map(o => o.value).sort((a, b) => Math.abs(a - n.level) - Math.abs(b - n.level))[0];
   $('stLang').replaceChildren(...s.languages.map(l => el('option', { value: l.code, textContent: l.name }))); $('stLang').value = n.language;
   $('stSystem').textContent = s.system; $('stEarlier').textContent = s.earlier; $('stEarlierBox').hidden = !s.earlier;
@@ -64,7 +64,7 @@ async function saveSound() {
   const shown = [...$('stLibs').querySelectorAll('input')];
   // (libraries that couldn't be shown now keep what was chosen for them)
   const only = shown.length ? shown.filter(c => c.checked).map(c => c.value) : sound.sound.only;
-  const n = { on: $('stOn').checked, from: minutes('stFrom'), to: minutes('stTo'), level: +$('stLevel').value, first: $('stFirst').checked, convert: $('stConvert').checked, atOnce: +$('stAtOnce').value, language: $('stLang').value,
+  const n = { on: $('stOn').checked, sayMissed: $('stMissed').checked, from: minutes('stFrom'), to: minutes('stTo'), level: +$('stLevel').value, first: $('stFirst').checked, convert: $('stConvert').checked, atOnce: +$('stAtOnce').value, language: $('stLang').value,
     languageFirst: $('stFirstLang').checked, reorder: $('stReorder').checked, keepDays: +$('stKeep').value, only, media: folders.map(f => f.path), tools: sound.sound.tools };
   const kept = n.keepDays ? `Each original is kept for ${n.keepDays} day${n.keepDays === 1 ? '' : 's'}, then deleted for good.` : "The originals won't be kept.";
   if (n.on && !sound.sound.on && !await sure(`Every night, films and episodes in the ticked libraries that need it will be replaced by a copy with the new stereo track.\n\n${kept}\n\nIf you haven't yet, try one first (Check Library, then Try This One…), and listen to it in Plex. Turn this on?`, 'Turn It On')) return false;

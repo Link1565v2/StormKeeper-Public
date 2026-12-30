@@ -137,6 +137,7 @@ public class State
     public JobState Full { get; set; } = new();
     public JobState Database { get; set; } = new();
     public JobState Playlists { get; set; } = new();
+    public DateTime? StereoSince { get; set; }           // nights of stereo sound that began up to then have been dealt with
     public JobState For(Kind k) => k switch { Kind.Full => Full, Kind.Database => Database, _ => Playlists };
 }
 

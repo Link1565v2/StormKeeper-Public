@@ -6,6 +6,61 @@ using PlexBackupApp;
 //   Tests.exe <an empty working folder> fixes
 static partial class Tests
 {
+    static void MissedNights()
+    {
+        var s = new StereoSettings { On = true, From = 60, To = 360 };
+        DateTime At(int day, int hour, int minute = 0) => new(2026, 12, day, hour, minute, 0);
+        Check("a night it began in isn't missed, nor one that isn't over", s.Nights(At(28, 1, 1), At(29, 5, 59)).Count == 0);
+        Check("one that went by is, when it's over", s.Nights(At(28, 1, 1), At(29, 6)) is [var one] && one == At(29, 1));
+        Check("each of several", s.Nights(At(26, 6), At(29, 18)).SequenceEqual(new[] { At(27, 1), At(28, 1), At(29, 1) }));
+        var over = new StereoSettings { From = 1320, To = 360 };
+        Check("hours over midnight", over.Nights(At(27, 22, 1), At(29, 5)).Count == 0 && over.Nights(At(27, 22, 1), At(29, 6)) is [var late] && late == At(28, 22));
+        Check("all day round", new StereoSettings { From = 60, To = 60 }.Nights(At(27, 1, 1), At(29, 1)) is [var day] && day == At(28, 1));
+
+        // (hours that aren't now, whenever this is run)
+        int from = DateTime.Now.AddHours(-6).Hour * 60, to = DateTime.Now.AddHours(-4).Hour * 60;
+        Runner New(bool say, bool on = true) { var r = new Runner { Began = DateTime.Now.AddMinutes(-5) }; r.Settings = new Settings { Stereo = new() { On = on, From = from, To = to, SayMissed = say } }; r.State = new State(); return r; }
+        List<string> Listen(Runner r) { var all = new List<string>(); r.Told += (t, x, g) => all.Add($"{t}|{x}|{g}"); return all; }
+        int Logged() => File.ReadAllLines(Store.PathOf("activity.log")).Count(l => l.Contains("Stereo sound missed: "));
+        int had = Logged();
+        var a = New(true); var said = Listen(a);
+        a.Tick(DateTime.Now);
+        Check("never looked before: nothing's said, and it's counted from now", said.Count == 0 && a.State.StereoSince > DateTime.Now.AddMinutes(-1));
+        a.State.StereoSince = DateTime.Now.AddDays(-1);
+        a.Tick(DateTime.Now); a.Tick(DateTime.Now);
+        Check("a missed night is said once, with when StormKeeper came back", said.Count == 1 && said[0].StartsWith("Stereo sound missed a night|Nothing was done ") && said[0].Contains("was started again") && said[0].EndsWith("|False") && Logged() == had + 1, string.Join(" / ", said));
+        var kept = new Runner();
+        Check("...and not again after a restart", kept.State.StereoSince is DateTime k && a.Settings.Stereo.Nights(k, DateTime.Now).Count == 0);
+        a.Began = DateTime.Now.AddDays(-9); a.State.StereoSince = DateTime.Now.AddDays(-3);
+        a.Tick(DateTime.Now);
+        Check("several are said together, and running all along is told apart", said.Count == 2 && said[1].StartsWith("Stereo sound missed some nights|Nothing was done on 3 nights") && said[1].Contains("asleep"), said[^1]);
+        a.State.StereoSince = DateTime.Now.AddYears(1);
+        a.Tick(DateTime.Now);
+        Check("a clock that was far ahead: counted from now", said.Count == 2 && a.State.StereoSince < DateTime.Now.AddMinutes(1));
+        var quiet = New(false); var none = Listen(quiet); had = Logged();
+        quiet.State.StereoSince = DateTime.Now.AddDays(-1);
+        quiet.Tick(DateTime.Now);
+        Check("not wanted: only written down", none.Count == 0 && Logged() == had + 1);
+        var off = New(true, false); var never = Listen(off);
+        off.State.StereoSince = DateTime.Now.AddDays(-9);
+        off.Tick(DateTime.Now);
+        off.SaveStereo(new StereoSettings { On = true, From = from, To = to });
+        off.Tick(DateTime.Now);
+        Check("nights before it was turned on aren't missed ones", never.Count == 0);
+        var gone = New(true); var heard = Listen(gone);
+        gone.Began = DateTime.Now;
+        gone.State.StereoSince = DateTime.Now.AddDays(-1);
+        gone.Tick(DateTime.Now);
+        Check("it waits a few minutes after sign-in", heard.Count == 0);
+        // (no ffmpeg: it ends at once, but it did begin)
+        gone.Settings.Stereo.FFmpeg = Path.Combine(Env.Data, "nowhere");
+        gone.AddStereo(true);
+        while (gone.Busy != null) Thread.Sleep(20);
+        Check("a run says what was missed before it, and counts as that night's own", heard.Count(x => x.Contains("missed a night")) == 1 && gone.State.StereoSince > DateTime.Now.AddMinutes(-1), string.Join(" / ", heard));
+        Store.Save("state.json", new State());
+        Store.Save("settings.json", new Settings());
+    }
+
     static void Fixes(string root)
     {
         Console.WriteLine("Fixes from the audit");
@@ -223,6 +278,9 @@ static partial class Tests
         Check("and it comes due, rather than always being still to come", late.Next(Kind.Database) is DateTime missed && missed <= DateTime.Now, late.Next(Kind.Database).ToString());
         late.Began = DateTime.Now.AddYears(2);
         Check("the same when the app started while the clock was ahead", late.Next(Kind.Database) is DateTime today && today < DateTime.Now.AddDays(1.01), late.Next(Kind.Database).ToString());
+
+        // ---- nights of stereo sound that went by without it
+        MissedNights();
 
         // ---- cut short while a backup had Plex stopped
         if (!Plex.Found) MakePlex(root);

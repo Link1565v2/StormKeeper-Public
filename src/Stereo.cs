@@ -10,6 +10,7 @@ public class StereoSettings
     public bool On { get; set; }                         // every night, by itself
     public int From { get; set; } = 60;                  // minutes after midnight
     public int To { get; set; } = 6 * 60;
+    public bool SayMissed { get; set; } = true;          // a notification when a night goes by without it (it's always written down)
     public double Level { get; set; } = 0.30;            // the front and surround channels, next to the voices at 1
     public int Kbps { get; set; } = 256;
     public bool First { get; set; } = true;              // the new track is first, and the one that plays by default
@@ -47,6 +48,16 @@ public class StereoSettings
     public static string LanguageIn(string rule) => rule.IndexOf('-') is > 0 and int at ? rule[(at + 1)..] : Languages.English;
     /// <summary>The next time the night's hours begin.</summary>
     public DateTime NextStart(DateTime after) { var d = after.Date.AddMinutes(From); return d > after ? d : d.AddDays(1); }
+    /// <summary>When the night that begins then is over.</summary>
+    public DateTime EndOf(DateTime start) { var d = start.Date.AddMinutes(To); return d > start ? d : d.AddDays(1); }
+
+    /// <summary>The nights since then that are over: when each began.</summary>
+    public List<DateTime> Nights(DateTime since, DateTime now)
+    {
+        var all = new List<DateTime>();
+        for (var d = NextStart(since); EndOf(d) <= now; d = NextStart(d)) all.Add(d);
+        return all;
+    }
 }
 
 public class StereoEarlier

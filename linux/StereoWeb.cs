@@ -4,7 +4,7 @@ namespace PlexBackupApp;
 public static class StereoWeb
 {
     /// <param name="Those">What becomes of films already here when the language changes: "new" (only new ones) or "all".</param>
-    public record Sound(bool On, int From, int To, double Level, bool First, bool Convert, int AtOnce, string Language, bool LanguageFirst, bool Reorder, int KeepDays, List<string> Only, List<string> Media, string Tools, string Those);
+    public record Sound(bool On, int From, int To, double Level, bool First, bool Convert, int AtOnce, string Language, bool LanguageFirst, bool Reorder, int KeepDays, List<string> Only, List<string> Media, string Tools, string Those, bool? SayMissed = null);
     record Film(string File);
 
     /// <summary>The folders whose films may be changed: in a container, those shared with it to be written to; else those chosen on the page.</summary>
@@ -46,7 +46,7 @@ public static class StereoWeb
             var items = found;
             return new
             {
-                sound = new Sound(s.On, s.From, s.To, s.Level, s.First, s.Convert, s.AtOnce, Languages.Right(s.Language), s.English, s.Reorder, s.KeepDays, s.Only ?? new(), Media(server, runner.Settings), s.FFmpeg, null),
+                sound = new Sound(s.On, s.From, s.To, s.Level, s.First, s.Convert, s.AtOnce, Languages.Right(s.Language), s.English, s.Reorder, s.KeepDays, s.Only ?? new(), Media(server, runner.Settings), s.FFmpeg, null, s.SayMissed),
                 languages = Languages.Choices.Select(c => new { c.code, c.name, said = Languages.Name(c.code), plain = Languages.Plain(c.code), kinds = Languages.AboutKinds(c.code) }),
                 system = Languages.AboutSystem(), earlier = Languages.AboutEarlier(s),
                 container = Os.InContainer, media = Media(server, runner.Settings).Select(m => new { path = m, problem = WhyNot(m) }),
@@ -82,7 +82,7 @@ public static class StereoWeb
                 return Results.Json(new { error = $"Films that come from now on will go by {Languages.Name(n.Language)} instead of {Languages.Name(before)}. What about those already here?\n\nOnly New Ones: those already here stay with {Languages.Name(before)}, also the ones still to do.\n\nThose Here Too: {Languages.WhatRedoing(n.Language)}", those = true }, statusCode: 400);
             var s = new StereoSettings
             {
-                On = n.On, From = n.From, To = n.To, Level = n.Level, Kbps = was.Kbps, First = n.First, Convert = n.Convert, AtOnce = n.AtOnce, English = n.LanguageFirst, Reorder = n.Reorder, KeepDays = n.KeepDays,
+                On = n.On, From = n.From, To = n.To, SayMissed = n.SayMissed ?? was.SayMissed, Level = n.Level, Kbps = was.Kbps, First = n.First, Convert = n.Convert, AtOnce = n.AtOnce, English = n.LanguageFirst, Reorder = n.Reorder, KeepDays = n.KeepDays,
                 Skip = was.Skip, Only = only, FFmpeg = tools, Language = before, Earlier = was.Earlier, Redo = was.Redo
             };
             if (changing && Stereo.Begun) s.Change(n.Language, n.Those == "all", DateTime.Now); else s.Language = n.Language;

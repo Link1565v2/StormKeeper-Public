@@ -30,6 +30,7 @@
   <form id="stForm">
   <section class="card"><h2>When</h2><label class="tick"><input type="checkbox" id="stOn"> Do this every night</label>
     <div class="row"><label>Between <input type="time" id="stFrom" required></label><label>and <input type="time" id="stTo" required></label><label>Files at once <input type="number" id="stAtOnce" min="1" max="8" required></label></div>
+    <label class="tick"><input type="checkbox" id="stMissed"> Tell me when a night is missed</label>
     <p class="quiet">More at once is quicker, but keeps the server and its drives busier; it all runs at low priority. A file that's begun is finished, backups go first, and anything being watched is left for another night.</p></section>
   <section class="card"><h2>Libraries</h2><p class="quiet">None are done until you tick them.</p><div id="stLibs"></div><p id="stLibsSaid" class="said"></p></section>
   <section class="card"><h2>Folders It May Change</h2><div id="stMedia"></div>

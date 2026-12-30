@@ -4,7 +4,7 @@ namespace PlexBackupApp;
 partial class MainForm
 {
     static readonly (string name, double level)[] Levels = { ("Strong: voices well out in front", 0.30), ("Medium: a fuller sound", 0.50), ("Light: closest to the surround mix", 0.707) };
-    readonly CheckBox stNight = Chk("Do this every night, between"), stFirst = Chk("Make the new track the one that plays first"), stFirstLang = Chk(""), stReorder = Chk("Even in files that need nothing else"), stConvert = Chk("Do AVI, WMV and other old types too, by turning them into MKVs");
+    readonly CheckBox stNight = Chk("Do this every night, between"), stMissed = Chk("Tell me when a night is missed"), stFirst = Chk("Make the new track the one that plays first"), stFirstLang = Chk(""), stReorder = Chk("Even in files that need nothing else"), stConvert = Chk("Do AVI, WMV and other old types too, by turning them into MKVs");
     readonly TimeBox stFrom = new() { Width = 100 }, stTo = new() { Width = 100 };
     readonly ComboBox stLevel = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 290 };
     readonly ComboBox stLang = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 290, MaxDropDownItems = 16 };
@@ -37,6 +37,8 @@ partial class MainForm
         f.Controls.Add(Lbl("When", true, 11f));
         stNight.Margin = new Padding(0, 6, 8, 0);
         f.Controls.Add(Row(stNight, stFrom, In(" and "), stTo));
+        f.Controls.Add(stMissed);
+        stNight.CheckedChanged += (_, _) => stMissed.Enabled = stNight.Checked;
         f.Controls.Add(Row(In("Files at once:"), stAtOnce));
         f.Controls.Add(Note("More is quicker, but keeps the PC and its drives busier; it all runs at low priority. A file that's begun is finished, backups go first, and anything being watched is left for another night. New ones are found by themselves."));
 
@@ -126,6 +128,8 @@ partial class MainForm
         stFirstLang.Checked = s.English;
         stReorder.Checked = s.Reorder;
         stReorder.Enabled = s.English;
+        stMissed.Checked = s.SayMissed;
+        stMissed.Enabled = s.On;
         stAtOnce.Value = Math.Clamp(s.AtOnce, 1, 8);
         stKeep.Value = Math.Clamp(s.KeepDays, 0, 90);
         stTools.Text = s.FFmpeg;
@@ -160,7 +164,7 @@ partial class MainForm
         string language = ChosenLanguage, before = Languages.Right(was.Language);
         int which = language == before || !Stereo.Begun ? -1 : Msg.Ask(this, $"Films that come from now on will go by {Languages.Name(language)} instead of {Languages.Name(before)}. What about those already here?\n\nOnly New Ones: those already here stay with {Languages.Name(before)}, also the ones still to do.\n\nThose Here Too: {Languages.WhatRedoing(language)}", "Stereo Sound", 0, "Only New Ones", "Those Here Too", "Cancel");
         if (which == 2) return false;
-        var now = new StereoSettings { Language = before, Earlier = was.Earlier, Redo = was.Redo, On = stNight.Checked, From = (int)stFrom.Value, To = (int)stTo.Value, Level = Levels[Math.Max(0, stLevel.SelectedIndex)].level, Kbps = was.Kbps, First = stFirst.Checked, Convert = stConvert.Checked, English = stFirstLang.Checked, Reorder = stReorder.Checked, AtOnce = (int)stAtOnce.Value, KeepDays = (int)stKeep.Value, Skip = skip, Only = was.Only, FFmpeg = tools };
+        var now = new StereoSettings { Language = before, Earlier = was.Earlier, Redo = was.Redo, On = stNight.Checked, From = (int)stFrom.Value, To = (int)stTo.Value, SayMissed = stMissed.Checked, Level = Levels[Math.Max(0, stLevel.SelectedIndex)].level, Kbps = was.Kbps, First = stFirst.Checked, Convert = stConvert.Checked, English = stFirstLang.Checked, Reorder = stReorder.Checked, AtOnce = (int)stAtOnce.Value, KeepDays = (int)stKeep.Value, Skip = skip, Only = was.Only, FFmpeg = tools };
         if (which >= 0) now.Change(language, which == 1, DateTime.Now);
         else now.Language = language;
         runner.SaveStereo(now);

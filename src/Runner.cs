@@ -49,6 +49,7 @@ public class Runner
     {
         // (a missed one waits a few minutes after sign-in, when everything else is starting too)
         if (Busy != null || now - Began < TimeSpan.FromMinutes(3)) return;
+        LookForMissed(now);
         foreach (Kind k in new[] { Kind.Database, Kind.Full, Kind.Playlists })
             if (Next(k) is DateTime d && d <= now) { Start(k, true); return; }
         if (goOn || Settings.Stereo.On && Settings.Stereo.Within(now) && now >= stereoAfter) AddStereo(!goOn);
@@ -114,8 +115,32 @@ public class Runner
     bool goOn;                                         // a Start Now that stood back for a backup
     bool BackupDue => Enum.GetValues<Kind>().Any(k => Next(k) is DateTime d && d <= DateTime.Now);
 
+    /// <summary>Says so, once, when nights of stereo sound went by without it beginning: StormKeeper was closed, or the PC was
+    /// off or asleep. (A backup that's missed runs late instead, so there's nothing to say about those.)</summary>
+    void LookForMissed(DateTime now)
+    {
+        var s = Settings.Stereo;
+        if (!s.On) return;
+        // (never looked before, or the clock was far ahead then: counted from now on)
+        if (State.StereoSince is not DateTime since || since > now) { NightsDone(now); return; }
+        var missed = s.Nights(since, now);
+        if (missed.Count == 0) return;
+        NightsDone(missed[^1]);
+        string Hours(DateTime d) => $"{d:ddd d MMM, h:mm tt} to {s.EndOf(d):h:mm tt}";
+        string text = (missed.Count == 1 ? $"Nothing was done {Hours(missed[0])}." : $"Nothing was done on {missed.Count:N0} nights, the last {Hours(missed[^1])}.")
+            + (Began >= s.EndOf(missed[^1]) ? $" StormKeeper was started again {Began:ddd d MMM, h:mm tt}: before that it may have been closed, or the {(OperatingSystem.IsWindows() ? "PC" : "server")} off."
+                : $" The {(OperatingSystem.IsWindows() ? "PC" : "server")} may have been asleep, or something else was running.");
+        Log.Write("Stereo sound missed: " + text);
+        if (s.SayMissed) Told?.Invoke(missed.Count == 1 ? "Stereo sound missed a night" : "Stereo sound missed some nights", text, false);
+    }
+
+    void NightsDone(DateTime upTo) { State.StereoSince = upTo; Store.Save("state.json", State); }
+
     public void SaveStereo(StereoSettings s)
     {
+        // (nights before it was turned on, or by other hours, aren't missed ones)
+        var was = Settings.Stereo;
+        if (s.On != was.On || s.From != was.From || s.To != was.To) NightsDone(DateTime.Now);
         var all = Settings.Copy();
         all.Stereo = s;
         stereoAfter = DateTime.MinValue;
@@ -129,6 +154,8 @@ public class Runner
     public bool AddStereo(bool nightly) => Go("Adding stereo sound", ct =>
     {
         goOn = false;
+        LookForMissed(DateTime.Now);
+        NightsDone(DateTime.Now);
         var s = Settings.Stereo;
         Log.Write("Adding stereo sound started" + (nightly ? " (nightly)" : ""));
         string title = null, text = "";
@@ -150,6 +177,7 @@ public class Runner
             if (nightly) stereoAfter = DateTime.Now.AddHours(1);
             Log.Write($"{title}: {(e is BackupException ? e.Message : e)}");
         }
+        NightsDone(DateTime.Now);          // (one asked for by hand can go on right through a night)
         if (title != null && (!good || Settings.NotifySuccess)) Told?.Invoke(title, text, good);
     });
 

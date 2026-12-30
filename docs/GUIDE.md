@@ -85,6 +85,9 @@ Off until it's turned on. On Linux and in Docker, you also say [which folders it
   that's ticked.
 - **At night**, between the hours chosen, several files at once at low priority. Backups go first, a file that's begun is
   finished, and one that's being watched, or arrived in the last half hour, is left for later.
+- **A missed night** is said the next time StormKeeper is running, and written in Activity: when a whole night went by
+  without it starting, because StormKeeper was closed, or the computer was off or asleep. Untick **Tell me when a night is
+  missed** to only have it written down.
 - A power cut part way through is put right at the next start.
 
 ## Restoring
