@@ -28,7 +28,7 @@ async function restore(x) {
   if (b.container) {
     await panel('Restore in Docker', [el('p', { textContent: "Putting this back means stopping Plex's container for a moment, which StormKeeper itself isn't allowed to do. Its setup page can:" }),
       el('p', { textContent: '1. Start the setup again, as you did at first (on Windows, leave out the part with /host):' }),
-      el('pre', { textContent: 'docker run --rm -it -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock -v /:/host:ro ghcr.io/link1565v2/stormkeeper setup' }),
+      el('pre', { textContent: 'docker run --rm -it --stop-timeout 300 -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock -v /:/host:ro ghcr.io/link1565v2/stormkeeper setup' }),
       el('p', { textContent: `2. Open port 8771 in your browser, and under “Put a Backup Back” choose the one from ${b.when}.` })], [['OK', null]]);
     return;
   }

@@ -53,7 +53,7 @@ said beforehand instead. Installing never changes, stops or restarts Plex.
 The page is plain HTTP: to use it from outside your own network, put it behind a reverse proxy with HTTPS. **Backups hold Plex's
 sign-in**, as Plex's own folder does, so keep them where only you can read them.
 
-Tested on Debian 12 and 13 (x64) with Plex's own .deb. Not yet on Ubuntu, ARM64, Fedora and its relatives (the .rpm, SELinux) or Plex's snap.
+Tested on Debian 12 and 13 and Linux Mint 27 (x64) with Plex's own .deb. Not yet on Ubuntu, ARM64, Fedora and its relatives (the .rpm, SELinux) or Plex's snap.
 
 # Plex in Docker
 
@@ -64,7 +64,7 @@ its own too, such as `:1.19.0`.
 
 ## Setting it up
 
-    docker run --rm -it -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock -v /:/host:ro ghcr.io/link1565v2/stormkeeper setup
+    docker run --rm -it --stop-timeout 300 -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock -v /:/host:ro ghcr.io/link1565v2/stormkeeper setup
 
 Open `http://<the server>:8771` and enter the code it shows. It finds Plex's container, lets you choose where backups go, checks
 that the folders can be read and written, asks your language and which folders of films Stereo Sound may change (none, unless
@@ -77,7 +77,8 @@ Plex's own container is only looked at, never changed or restarted, unless you [
 
 Then open StormKeeper, on port 8770 unless you chose another, and choose a password. The code it asks for is on the setup's last
 step and in StormKeeper's log (`docker logs stormkeeper`). The page is plain HTTP: to use it from outside your own network, put it
-behind a reverse proxy with HTTPS.
+behind a reverse proxy with HTTPS. Everyone then comes from the proxy's address, so after five wrong passwords nobody can sign in for a while
+(browsers that are signed in already aren't affected).
 
 **To update,** get the new image and run the setup again. Settings, password and backups stay:
 
@@ -90,7 +91,7 @@ If you used the Compose file, it's `docker compose pull`, then `docker compose u
 For a Plex that runs in Docker Desktop. **If Plex is installed on Windows itself, this isn't for you:** use
 [StormKeeper for Windows](../README.md#get-started), which does more. In PowerShell:
 
-    docker run --rm -it -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/link1565v2/stormkeeper setup
+    docker run --rm -it --stop-timeout 300 -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/link1565v2/stormkeeper setup
 
 Then open `http://localhost:8771` and carry on as above. What's different:
 
@@ -145,6 +146,7 @@ Plex is started again. What was there is kept as `....before-restore-<date>`, so
   one, `stormkeeper-restore`, which runs only then. The copying is done as Plex's own user; only stopping and starting Plex is done as root.
 - **In Docker:** StormKeeper's container has no control of Docker, so this is on the setup page. [Start the setup](#setting-it-up) again, and
   choose Show the Backups under Put a Backup Back. StormKeeper's container is stopped while it's done, and started again after.
+  Leave the setup running until then. If it does have to be stopped, `--stop-timeout 300` in its command gives it time to start Plex again.
 - **Plex has to be able to stop.** Installed, it has to run as a service, as Plex's own packages do. Otherwise, stop Plex yourself first.
 - **A disk or shared folder of its own inside Plex's folder** (a separate `Cache` or `Metadata`, say) can't be swapped along, so StormKeeper says
   so and changes nothing. Restoring only the databases mostly still works then. A folder that's a link to another disk is fine for the databases.
@@ -178,4 +180,4 @@ snap or an .rpm.
 # Tests
 
 `dotnet publish linux/tests -r linux-x64 --self-contained`, then on Linux, not as root: `LinuxTests <a new, empty folder>`. It needs
-FFmpeg, makes its own small films and doesn't need Plex. `files`, `languages` or `stereo` after the folder runs only those.
+FFmpeg, makes its own small films and doesn't need Plex. `files`, `signin`, `restore`, `languages` or `stereo` after the folder runs only those.

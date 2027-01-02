@@ -268,14 +268,15 @@ static partial class Tests
         // ---- cut short (as by a power cut), at each point
         string keptOne = Path.Combine(Stereo.KeptBase, Stereo.KeptFolder, "test_" + Path.GetFileName(root) + "_One.mkv");
         Directory.CreateDirectory(Path.GetDirectoryName(keptOne));
-        void Cut(string old) => Store.Save("stereo-now-test.json", new StereoNow { File = one, Target = one, Partial = one + ".stereo-partial", Old = old });
+        void Cut(string old, int days = 7) => Store.Save("stereo-now-test.json", new StereoNow { File = one, Target = one, Partial = one + ".stereo-partial", Old = old, Days = days });
         Cut(keptOne); File.WriteAllText(one + ".stereo-partial", "half"); Stereo.ClearUp();
         Check("cut short while being made: the film's as it was", Untouched());
         Cut(keptOne); Os.HardLink(keptOne, one); File.WriteAllText(one + ".stereo-partial", "new"); Stereo.ClearUp();
         Check("cut short just before the new one takes its place: the film's as it was", Untouched() && !File.Exists(keptOne));
         Cut(keptOne); File.Move(one, keptOne); File.WriteAllText(one + ".stereo-partial", "new"); Stereo.ClearUp();
         Check("cut short between the two renames: the original's back", Untouched() && !File.Exists(keptOne));
-        Cut(keptOne); File.Move(one, keptOne); File.WriteAllText(one, "new"); Stereo.ClearUp();
+        Cut(keptOne, 30); File.Move(one, keptOne); File.WriteAllText(one, "new"); Stereo.ClearUp();
+        Check("cut short just after: kept for as long as was chosen", Stereo.Records().First(r => r.file == one).r.KeepUntil is DateTime u && Math.Abs((u - DateTime.Now.AddDays(30)).TotalMinutes) < 5);
         Check("cut short just after: the new one stays, and the original's kept and known", File.ReadAllText(one) == "new" && Stereo.Records().First(r => r.file == one).r.Kept == keptOne && Tidy());
         Stereo.PutBack(one);
         Check("...so it can be put back", Untouched());

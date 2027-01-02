@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using PlexBackupApp;
 
-// On Linux, not as root, in an empty folder:   LinuxTests <folder> [files|restore|languages|stereo]
+// On Linux, not as root, in an empty folder:   LinuxTests <folder> [files|signin|restore|languages|stereo]
 // With "owner <film>" it does that one film, which is somebody else's, in a folder this user may write in.
 static partial class Tests
 {
@@ -29,6 +29,7 @@ static partial class Tests
         try
         {
             if (what is null or "files") Files_(Path.Combine(root, "files"));
+            if (what is null or "signin") SignInTests();
             if (what is null or "restore") RestoreTests(Path.Combine(root, "restore"));
             if (what is null or "languages") LanguageTests(Path.Combine(root, "languages"));
             if (what is null or "stereo") StereoTests(Path.Combine(root, "stereo"), null);

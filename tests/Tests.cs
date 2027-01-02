@@ -104,7 +104,13 @@ static partial class Tests
     }
 
     static int KeepPlex { get { using var k = Registry.CurrentUser.OpenSubKey(Env.StormAmpKey); return (int)k.GetValue("KeepPlexRunning"); } }
-    static int PlexPid => Process.GetProcessesByName("Plex Media Server").Where(p => { try { return p.MainModule.FileName == Env.PlexExe; } catch { return false; } }).Select(p => p.Id).FirstOrDefault();
+    /// <summary>Where a process is running from. (Windows often can't say in the first fifth of a second of its life.)</summary>
+    static string PlaceOf(Process p)
+    {
+        for (int i = 0; i < 100; i++) { try { if (p.HasExited) return null; if (p.MainModule?.FileName is string at) return at; } catch (Exception) { } Thread.Sleep(20); }
+        return null;
+    }
+    static int PlexPid => Process.GetProcessesByName("Plex Media Server").Where(p => PlaceOf(p) == Env.PlexExe).Select(p => p.Id).FirstOrDefault();
 
     // ------------------------------------------------ restoring playlists, against a stand-in Plex that keeps what it's told
     static void RestoringPlaylists(string root)
@@ -505,8 +511,11 @@ static partial class Tests
         while (run.Busy != null) Thread.Sleep(50);
         Check("a failed one is said, and tried again in an hour", told != null && told.Contains("failed") && run.State.Database.RetryAt is DateTime ra && ra > DateTime.Now.AddMinutes(50) && run.Next(Kind.Database) <= ra, told ?? "");
         Env.PlexData = was;
+        run.Start(Kind.Database, false);
+        while (run.Busy != null) Thread.Sleep(50);
+        Check("one made by hand since: not tried again", run.State.Database.Ok && run.State.Database.RetryAt == null && run.State.Database.Tries == 0 && run.Next(Kind.Database) > DateTime.Now, run.State.Database.Message);
         var again = new Runner();
-        Check("settings and state are remembered", again.Settings.Folder == dest && again.State.Database.RetryAt != null);
+        Check("settings and state are remembered", again.Settings.Folder == dest && again.State.Database.Ok && again.State.Database.LastRun != null);
         KeepingPlex();
         Plex.Stop();
     }
@@ -551,7 +560,7 @@ static partial class Tests
         {
             for (int n = 0; n < 60 && !Plex.IsRunning; n++) Thread.Sleep(50);
             if (Plex.IsRunning) up++;
-            KeepPlexPause.Begin(); foreach (var x in Process.GetProcessesByName("Plex Media Server")) try { if (x.MainModule.FileName == Env.PlexExe) { x.Kill(); x.WaitForExit(); } } catch (Exception) { }
+            KeepPlexPause.Begin(); foreach (var x in Process.GetProcessesByName("Plex Media Server")) try { if (PlaceOf(x) == Env.PlexExe) { x.Kill(); x.WaitForExit(); } } catch (Exception) { }
             for (int n = 0; n < 8; n++) { if (Plex.IsRunning) bad++; Thread.Sleep(50); }
             KeepPlexPause.End();
         }

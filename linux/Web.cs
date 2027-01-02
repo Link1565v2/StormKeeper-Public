@@ -229,6 +229,7 @@ public static class Web
         Log.Write($"StormKeeper {Program.Version} started");
         if (Os.InContainer && Mounts.Of(Env.Data)?.Top == "/") Log.Write($"Warning: {Env.Data} isn't shared or kept in a volume, so the settings and password are lost when this container is made again.");
         if (!door.Chosen) SayCode(door.Code, "Welcome to StormKeeper. It needs a password before it can be used.", port);
+        if (!Os.InContainer) RestoreJob.Elsewhere = Restoring.AtWork;
         // (a restore goes on, or ended, while StormKeeper was started again: said now)
         if (!Os.InContainer && Restoring.Unsaid() != null) Restoring.Start(runner, null, (text, good) => last = ("Restore", text, good, DateTime.Now));
         else runner.ClearUp();

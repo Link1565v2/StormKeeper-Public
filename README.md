@@ -72,13 +72,13 @@ and a code at its end. Open the page, choose a password with the code, then carr
 The image is `ghcr.io/link1565v2/stormkeeper`, for x64 and ARM64. Start its setup on Linux:
 
 ```sh
-docker run --rm -it -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock -v /:/host:ro ghcr.io/link1565v2/stormkeeper setup
+docker run --rm -it --stop-timeout 300 -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock -v /:/host:ro ghcr.io/link1565v2/stormkeeper setup
 ```
 
 or with Docker Desktop on Windows:
 
 ```powershell
-docker run --rm -it -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/link1565v2/stormkeeper setup
+docker run --rm -it --stop-timeout 300 -p 8771:8770 -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/link1565v2/stormkeeper setup
 ```
 
 Open port 8771 of that computer in a browser (`http://localhost:8771` on the computer itself) and enter the code it shows. It finds Plex's

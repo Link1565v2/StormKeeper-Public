@@ -12,9 +12,11 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="LinuxTests.cs;RestoreTests.cs;..\..\tests\StereoTests.cs;..\..\tests\LanguageTests.cs" />
+    <Compile Include="LinuxTests.cs;SignInTests.cs;RestoreTests.cs;..\..\tests\StereoTests.cs;..\..\tests\LanguageTests.cs" />
     <Compile Include="..\Os.cs;..\OsFiles.cs;..\Plex.cs;..\DbCheck.cs;..\StereoWeb.cs;..\Web.cs;..\SignIn.cs;..\SetupHelper.cs;..\Docker.cs;..\Restoring.cs;..\RestoreWeb.cs;..\RestoreDocker.cs" />
     <Compile Include="..\..\src\Config.cs;..\..\src\Sqlite.cs;..\..\src\Backup.cs;..\..\src\Restore.cs;..\..\src\Playlists.cs;..\..\src\PlaylistRestore.cs;..\..\src\Runner.cs;..\..\src\Stereo.cs;..\..\src\Languages.cs;..\..\src\Mkv.cs" />
+    <EmbeddedResource Include="..\web\*" LogicalName="web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\branding\stormkeeper-mark.svg" LogicalName="web/mark.svg" />
     <None Include="..\..\matching\match.py;..\..\matching\stormamp\*.py" LinkBase="matching" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
   </ItemGroup>

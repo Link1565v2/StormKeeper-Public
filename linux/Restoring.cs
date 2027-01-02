@@ -176,9 +176,11 @@ public static class Restoring
     {
         File.Delete(Store.PathOf(WantedFile)); File.Delete(Store.PathOf(CancelFile));
         if (s?.Wanted == null || s.Finished) return 0;
+        // (ended between the two renames: this may write there, which StormKeeper itself may not)
+        var (said, _) = RestoreJob.Resume();
         try { RestoreJob.Clear(s.Wanted.Everything); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         s.Finished = true; s.Stage = "";
-        s.Text = "The restore didn't work.\n\n" + (s.Copied ? "Plex couldn't be stopped, or something ended it part way. " : "It was ended before the backup was all copied. ") + "Nothing was changed. The reason is in: stormkeeper log";
+        s.Text = "The restore didn't work.\n\n" + (said != null ? said : (s.Copied ? "Plex couldn't be stopped, or something ended it part way. " : "It was ended before the backup was all copied. ") + "Nothing was changed.") + " The reason is in: stormkeeper log";
         Save(s);
         return 0;
     }
@@ -229,6 +231,8 @@ public static class Restoring
     public static bool Start(Runner runner, Wanted want, Action<string, bool> done) => runner.Work("Restore", (p, ct) =>
     {
         string id = want?.Id;
+        // (at StormKeeper's start: what the last run left is cleared up first, as ever)
+        string tidied = want == null ? runner.Tidy() : null;
         if (want != null)
         {
             Log.Write($"Restore started: {want.Name} ({(want.Everything ? "everything" : "databases only")})");
@@ -262,6 +266,7 @@ public static class Restoring
             if (Leaving) return;
             if (!Plex.IsRunning) { s.Good = false; s.Text += "\n\nPlex hasn't answered since it was started again. It may still be busy. If it doesn't come back, look at: systemctl status plexmediaserver"; }
         }
+        if (tidied != null) s.Text += "\n\n" + tidied;
         s.Told = true;
         Store.Save(StateFile, s);
         Log.Write("Restore: " + s.Text.Replace("\n\n", " ").Replace("\n", " "));

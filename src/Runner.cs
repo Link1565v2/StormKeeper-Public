@@ -14,6 +14,8 @@ public class Runner
     public DateTime JobBegan { get; private set; }     // when the one running began
     CancellationTokenSource stop;
     readonly object gate = new();
+    /// <summary>After sign-in, when everything else is starting too.</summary>
+    static readonly TimeSpan Settle = TimeSpan.FromMinutes(3);
     static readonly TimeSpan[] Waits = { TimeSpan.FromHours(1), TimeSpan.FromHours(4) };
 
     public void SaveSettings(Settings s)
@@ -48,7 +50,7 @@ public class Runner
     public void Tick(DateTime now)
     {
         // (a missed one waits a few minutes after sign-in, when everything else is starting too)
-        if (Busy != null || now - Began < TimeSpan.FromMinutes(3)) return;
+        if (Busy != null || now - Began < Settle) return;
         LookForMissed(now);
         foreach (Kind k in new[] { Kind.Database, Kind.Full, Kind.Playlists })
             if (Next(k) is DateTime d && d <= now) { Start(k, true); return; }
@@ -60,12 +62,13 @@ public class Runner
         var began = DateTime.Now;
         var j = State.For(k);
         Log.Write($"{Text.Name(k)} started{(scheduled ? " (scheduled)" : "")}");
-        bool good = false, failed = false;
+        bool good = false, failed = false, over = false;
         string title = null, text;
         try
         {
             var o = k == Kind.Playlists ? PlaylistJob.Run(Settings, Progress, ct) : BackupJob.Run(k, Settings, Progress, ct);
             good = o.Info.Warnings.Count == 0;
+            over = true;
             title = Text.Name(k) + (good ? " finished" : " finished with warnings");
             text = good ? $"{Text.Size(o.Info.Bytes)}, {o.Info.Files:N0} files, {Math.Max(1, (int)(DateTime.Now - began).TotalMinutes)} min" : string.Join("\n", o.Info.Warnings.Take(3));
             foreach (var n in o.Info.Notes) Log.Write("Note (the backup is still good; Plex can make this one afresh): " + n);
@@ -76,7 +79,7 @@ public class Runner
         catch (OperationCanceledException) { text = "Cancelled"; Log.Write(Text.Name(k) + " cancelled"); }
         catch (NothingException e)
         {
-            good = true;
+            good = over = true;
             text = e.Message;
             if (!scheduled) title = Text.Name(k);       // (asked for by hand: said once; by itself every day: only written down)
             Log.Write($"{Text.Name(k)}: {text}");
@@ -97,11 +100,14 @@ public class Runner
             j.Tries = j.RetryAt != null ? j.Tries + 1 : 0;
             if (j.RetryAt != null) text += $"\nIt's tried again at {j.RetryAt:h:mm tt}.";
         }
+        // (made by hand since a scheduled one failed: there's nothing to try again)
+        else if (over) { j.RetryAt = null; j.Tries = 0; }
         Store.Save("state.json", State);
         if (title != null && (!good || Settings.NotifySuccess)) Told?.Invoke(title, text, good);
     });
 
     DateTime stereoAfter = DateTime.MinValue;
+    (string text, DateTime until) stereoSaid;          // why it couldn't begin tonight, once that's been said
     /// <summary>When stereo sound will next start by itself (now or earlier: as soon as it can).</summary>
     public DateTime StereoNext(DateTime now)
     {
@@ -128,7 +134,8 @@ public class Runner
         NightsDone(missed[^1]);
         string Hours(DateTime d) => $"{d:ddd d MMM, h:mm tt} to {s.EndOf(d):h:mm tt}";
         string text = (missed.Count == 1 ? $"Nothing was done {Hours(missed[0])}." : $"Nothing was done on {missed.Count:N0} nights, the last {Hours(missed[^1])}.")
-            + (Began >= s.EndOf(missed[^1]) ? $" StormKeeper was started again {Began:ddd d MMM, h:mm tt}: before that it may have been closed, or the {(OperatingSystem.IsWindows() ? "PC" : "server")} off."
+            // (started in the last few minutes of it: too late to begin)
+            + (Began + Settle + TimeSpan.FromMinutes(1) >= s.EndOf(missed[^1]) ? $" StormKeeper was started again {Began:ddd d MMM, h:mm tt}: before that it may have been closed, or the {(OperatingSystem.IsWindows() ? "PC" : "server")} off."
                 : $" The {(OperatingSystem.IsWindows() ? "PC" : "server")} may have been asleep, or something else was running.");
         Log.Write("Stereo sound missed: " + text);
         if (s.SayMissed) Told?.Invoke(missed.Count == 1 ? "Stereo sound missed a night" : "Stereo sound missed some nights", text, false);
@@ -165,6 +172,7 @@ public class Runner
         {
             var r = Stereo.RunAll(s, () => (stoodBack = BackupDue) || nightly && !(Settings.Stereo.On && Settings.Stereo.Within(DateTime.Now)), Progress, ct);
             good = r.failed == 0 && r.note == null;
+            stereoSaid = default;
             text = $"{r.done:N0} done, {(r.failed > 0 ? $"{r.failed:N0} left as they were, " : "")}{r.left:N0} to go" + (r.note == null ? "" : "\n" + r.note);
             if (r.done + r.failed > 0 || r.note != null || !nightly) title = "Stereo sound";
             Log.Write("Adding stereo sound: " + text.Replace("\n", ". ") + (stoodBack ? ". A backup is due, so it goes on after that" : ""));
@@ -174,8 +182,14 @@ public class Runner
         catch (Exception e)
         {
             title = "Stereo sound couldn't be added"; text = e.Message; good = false;
-            if (nightly) stereoAfter = DateTime.Now.AddHours(1);
             Log.Write($"{title}: {(e is BackupException ? e.Message : e)}");
+            if (nightly)
+            {
+                // (tried again every hour of the night, but the same reason is said only once in it)
+                var now = DateTime.Now;
+                stereoAfter = now.AddHours(1);
+                if (stereoSaid.text == text && now < stereoSaid.until) title = null; else stereoSaid = (text, s.NextStart(now));
+            }
         }
         NightsDone(DateTime.Now);          // (one asked for by hand can go on right through a night)
         if (title != null && (!good || Settings.NotifySuccess)) Told?.Invoke(title, text, good);
@@ -254,14 +268,20 @@ public class Runner
     });
 
     /// <summary>At the start: anything the last run was cut short in the middle of.</summary>
-    public void ClearUp() => Go("Clearing up", ct =>
+    public void ClearUp() => Go("Clearing up", ct => { if (Tidy() is string said) Told?.Invoke("A restore was cut short", said, false); });
+
+    /// <summary>What ClearUp does, for something that's running already. What there is to say about a restore that was cut short, or null.</summary>
+    public string Tidy()
     {
-        PlexStopped.Resume();
-        KeepPlexPause.End();
         Progress.Start("Clearing up…");
+        var (said, lost) = RestoreJob.Resume();
+        if (said != null) Log.Write("Restore: " + said);
+        // (with its data folder away, Plex would make an empty library)
+        if (lost) KeepPlexPause.Begin(); else { PlexStopped.Resume(); KeepPlexPause.End(); }
         foreach (var f in Settings.Folders(Kind.Playlists)) Backups.ClearUnfinished(f, Progress);
         Stereo.ClearUp();
-    });
+        return said;
+    }
 
     bool closing;
     /// <summary>For closing the app by itself: false if something's running, else nothing can start any more.</summary>

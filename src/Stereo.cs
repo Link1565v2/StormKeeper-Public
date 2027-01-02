@@ -104,6 +104,7 @@ public class StereoNow
     public string Target { get; set; }                   // the new file's name: the same, unless it's becoming an MKV
     public string Partial { get; set; }
     public string Old { get; set; }                      // where the original goes while they're swapped
+    public int Days { get; set; } = 7;                   // how long it's kept then
 }
 
 /// <param name="New">It gets a new track (else it's only that a language is put first).</param>
@@ -553,7 +554,7 @@ public static class Stereo
         string kept = keepDays > 0 && !still ? KeptPath(file) : null, old = kept ?? file + Old;
         if (kept != null && Os.WhyNotKeep(file, Path.GetDirectoryName(kept)) is string cant) throw new LaterException(cant);
         Directory.CreateDirectory(Env.Data);
-        Store.SaveTo(note, new StereoNow { File = file, Target = target, Partial = partial, Old = old });
+        Store.SaveTo(note, new StereoNow { File = file, Target = target, Partial = partial, Old = old, Days = keepDays });
         bool tidy = true;
         try
         {
@@ -662,7 +663,7 @@ public static class Stereo
             {
                 if (n.Old.EndsWith(Old)) File.Delete(n.Old);
                 // (swapped, but cut short before it was written down)
-                else if (!Records().Any(r => r.r.Kept == n.Old)) Note(n.Target, Path.GetFileNameWithoutExtension(n.Target), "done", "", n.Old, DateTime.Now.AddDays(7), n.Target == n.File ? null : n.File);
+                else if (!Records().Any(r => r.r.Kept == n.Old)) Note(n.Target, Path.GetFileNameWithoutExtension(n.Target), "done", "", n.Old, DateTime.Now.AddDays(n.Days), n.Target == n.File ? null : n.File);
             }
             File.Delete(note);
         }

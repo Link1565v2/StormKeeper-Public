@@ -155,7 +155,8 @@ public class RestoreDocker(Docker docker, string name, Func<string> image)
 
     public void Cancel() { lock (gate) cancel = true; }
 
-    /// <summary>For closing the setup: one that's copying is cancelled, and one that's swapping is seen through, so Plex is never left stopped.</summary>
+    /// <summary>For closing the setup: one that's copying is cancelled, and one that's swapping is seen through, so Plex is never left stopped.
+    /// (Docker gives ten seconds unless it was told otherwise: hence --stop-timeout in the command the guide gives.)</summary>
     public void Finish() { Cancel(); job?.Join(TimeSpan.FromMinutes(4)); }
     public bool Busy => job?.IsAlive == true;
 }

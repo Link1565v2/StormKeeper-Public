@@ -34,6 +34,11 @@ static partial class Tests
         a.Began = DateTime.Now.AddDays(-9); a.State.StereoSince = DateTime.Now.AddDays(-3);
         a.Tick(DateTime.Now);
         Check("several are said together, and running all along is told apart", said.Count == 2 && said[1].StartsWith("Stereo sound missed some nights|Nothing was done on 3 nights") && said[1].Contains("asleep"), said[^1]);
+        var tardy = New(true); var heardLate = Listen(tardy);
+        tardy.State.StereoSince = DateTime.Now.AddDays(-1);
+        tardy.Began = tardy.Settings.Stereo.EndOf(tardy.Settings.Stereo.Nights(tardy.State.StereoSince.Value, DateTime.Now)[^1]).AddMinutes(-2);
+        tardy.Tick(DateTime.Now);
+        Check("started in the night's last minutes, too late to begin: said so", heardLate.Count == 1 && heardLate[0].Contains("was started again"), string.Join(" / ", heardLate));
         a.State.StereoSince = DateTime.Now.AddYears(1);
         a.Tick(DateTime.Now);
         Check("a clock that was far ahead: counted from now", said.Count == 2 && a.State.StereoSince < DateTime.Now.AddMinutes(1));
@@ -59,6 +64,87 @@ static partial class Tests
         Check("a run says what was missed before it, and counts as that night's own", heard.Count(x => x.Contains("missed a night")) == 1 && gone.State.StereoSince > DateTime.Now.AddMinutes(-1), string.Join(" / ", heard));
         Store.Save("state.json", new State());
         Store.Save("settings.json", new Settings());
+    }
+
+    /// <summary>A restore that went wrong, or was cut short, between its two renames.</summary>
+    static void HalfSwapped(string root)
+    {
+        var (data, patience, was) = (Env.PlexData, RestoreJob.Patience, Env.PlexExe);
+        Env.PlexData = Path.Combine(root, "half", "Plex Media Server"); Env.PlexExe = Path.Combine(root, "half", "no such Plex.exe");
+        RestoreJob.Patience = TimeSpan.FromSeconds(1);
+        string at = Plex.DataFolder, kept = at + ".before-restore-270101-000000", copy = at + ".restoring", note = Store.PathOf(RestoreJob.SwapFile);
+        string In(string folder) => File.Exists(Path.Combine(folder, "who.txt")) ? File.ReadAllText(Path.Combine(folder, "who.txt")) : null;
+        void Put(string folder, string who) { Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, "who.txt"), who); }
+        void Clean() { if (Directory.Exists(Path.GetDirectoryName(at))) Directory.Delete(Path.GetDirectoryName(at), true); Directory.CreateDirectory(Path.GetDirectoryName(at)); File.Delete(note); }
+        void Cut(bool lost = false) => Store.Save(RestoreJob.SwapFile, new RestoreJob.Swapping { Target = at, Old = kept, Staging = copy, Lost = lost });
+        try
+        {
+            Clean();
+            Check("a restore that wasn't cut short: nothing to say", RestoreJob.Resume() == (null, false));
+            Put(kept, "before"); Put(copy, "backup"); Cut();
+            var (said, lost) = RestoreJob.Resume();
+            Check("cut short between the two renames: what was there is back", !lost && said.Contains("has been put back") && In(at) == "before" && !Directory.Exists(kept) && !Directory.Exists(copy) && !File.Exists(note), said);
+            Clean(); Put(at, "empty"); Put(kept, "before"); Put(copy, "backup"); Cut();
+            (said, lost) = RestoreJob.Resume();
+            Check("...Plex made an empty one since: nothing's moved, and where the data is is said", !lost && said.Contains("new, empty") && said.Contains(kept) && In(at) == "empty" && In(kept) == "before" && !File.Exists(note), said);
+            Clean(); Put(at, "empty"); Put(kept, "before"); Cut(true);
+            Check("...the same after one that couldn't be put back", RestoreJob.Resume().said.Contains("new, empty"));
+            Clean(); Put(at, "backup"); Put(kept, "before"); Cut();
+            (said, lost) = RestoreJob.Resume();
+            Check("cut short just after: the backup stays", !lost && said.Contains("in place") && In(at) == "backup" && In(kept) == "before", said);
+            Clean(); Put(at, "before"); Cut();
+            Check("cut short before anything was moved: nothing to say", RestoreJob.Resume() == (null, false) && In(at) == "before" && !File.Exists(note));
+            Put(at, "before"); Cut(); RestoreJob.Elsewhere = () => true;
+            Check("one that's still going is left alone", RestoreJob.Resume() == (null, false) && File.Exists(note));
+            RestoreJob.Elsewhere = () => false;
+            Clean(); Directory.Delete(Path.GetDirectoryName(at)); Cut();
+            Check("its drive isn't there: Plex waits, and the note stays", RestoreJob.Resume().lost && File.Exists(note));
+
+            // the swap itself: no copy to move in, and the old folder held as soon as it's been moved, so it can't go back
+            Clean(); Put(at, "before");
+            FileStream hold = null; bool over = false;
+            var grab = new Thread(() =>
+            {
+                while (!over && hold == null)
+                    try { if (Directory.GetDirectories(Path.GetDirectoryName(at), "*.before-restore-*").FirstOrDefault() is string d) hold = new FileStream(Path.Combine(d, "who.txt"), FileMode.Open, FileAccess.Read, FileShare.Read); }
+                    catch (IOException) { }
+            });
+            grab.Start();
+            Exception e = null;
+            try { RestoreJob.Swap(new BackupItem(root, Kind.Full, DateTime.Now, null), true, false, null, new Progress()); } catch (Exception x) { e = x; }
+            over = true; grab.Join();
+            bool held = KeepAlive.Held;
+            Check("neither folder could be moved into place: said, with where the data is", e is RestoreJob.LostException && e.Message.Contains(".before-restore-"), e?.ToString());
+            Check("...and Plex stays stopped, by Keep Plex Running too, with a note for the next start", held && File.Exists(note) && !Directory.Exists(at));
+            var first = new Runner { Settings = new Settings() }; var told = new List<string>(); first.Told += (t, x, g) => told.Add(t);
+            first.ClearUp(); while (first.Busy != null) Thread.Sleep(20);
+            Check("...still in use at the next start: said again, and still held", told.Count == 1 && KeepAlive.Held && File.Exists(note), string.Join("|", told));
+            hold?.Dispose();
+            first.ClearUp(); while (first.Busy != null) Thread.Sleep(20);
+            Check("...and once it isn't, it's put back and let go", told.Count == 2 && !KeepAlive.Held && !File.Exists(note) && In(at) == "before");
+        }
+        finally { KeepPlexPause.End(); File.Delete(note); (Env.PlexData, RestoreJob.Patience, Env.PlexExe) = (data, patience, was); }
+    }
+
+    /// <summary>What's tried again, and how often that's said.</summary>
+    static void Retries(string root)
+    {
+        void Wait(Runner r) { while (r.Busy != null) Thread.Sleep(20); }
+        var run = new Runner { State = new State(), Settings = new Settings { Folder = Path.Combine(root, "by hand") } };
+        var data = Env.PlexData; Env.PlexData = Path.Combine(root, "no Plex here");
+        run.State.Database.RetryAt = DateTime.Now.AddMinutes(40); run.State.Database.Tries = 1;
+        run.Start(Kind.Database, false); Wait(run);
+        Env.PlexData = data;
+        Check("one by hand that fails leaves the next try as it was", run.State.Database.RetryAt != null && run.State.Database.Tries == 1);
+
+        var r = new Runner { State = new State(), Settings = new Settings { Stereo = new() { On = true, From = 0, To = 0, FFmpeg = Path.Combine(root, "nowhere") } } };
+        int said = 0; r.Told += (t, x, g) => said++;
+        int Logged() => File.ReadAllLines(Store.PathOf("activity.log")).Count(l => l.Contains("Stereo sound couldn't be added"));
+        int had = Logged();
+        for (int i = 0; i < 3; i++) { r.AddStereo(true); Wait(r); }
+        Check("a night it can't begin in: said once, written down each time", said == 1 && Logged() == had + 3, $"{said} {Logged() - had}");
+        r.AddStereo(false); Wait(r);
+        Check("...and always when it's asked for by hand", said == 2);
     }
 
     static void Fixes(string root)
@@ -281,6 +367,8 @@ static partial class Tests
 
         // ---- nights of stereo sound that went by without it
         MissedNights();
+        HalfSwapped(root);
+        Retries(root);
 
         // ---- cut short while a backup had Plex stopped
         if (!Plex.Found) MakePlex(root);

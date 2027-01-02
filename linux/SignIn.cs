@@ -39,6 +39,16 @@ public class SignIn
     static bool Same(string a, string b) => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a ?? ""), Encoding.UTF8.GetBytes(b ?? ""));
     void Save() { if (!keep) return; Store.Save(FileName, kept); File.SetUnixFileMode(Store.PathOf(FileName), UnixFileMode.UserRead | UnixFileMode.UserWrite); }
 
+    /// <summary>Whose tries are counted together: one home or phone has a whole /64 of IPv6 addresses to choose from.</summary>
+    public static IPAddress Group(IPAddress who)
+    {
+        if (who.IsIPv4MappedToIPv6) return who.MapToIPv4();        // (every IPv4 one looks like that here, and would be in the same /64)
+        if (who.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6) return who;
+        var b = who.GetAddressBytes();
+        Array.Clear(b, 8, 8);
+        return new IPAddress(b);
+    }
+
     /// <summary>How long this address has to wait after wrong tries, or null.</summary>
     string Wait(IPAddress who)
     {
@@ -71,6 +81,7 @@ public class SignIn
     public string First(IPAddress who, string code, string password, out string token)
     {
         token = null;
+        who = Group(who);
         lock (gate)
         {
             if (Code == null) return "A password has been chosen already. Sign in with it.";
@@ -96,6 +107,7 @@ public class SignIn
     public string Enter(IPAddress who, string password, out string token)
     {
         token = null;
+        who = Group(who);
         // (one at a time: checking is slow on purpose, and many at once would keep the processor busy)
         lock (gate)
         {
@@ -113,6 +125,7 @@ public class SignIn
     public string Change(IPAddress who, string old, string password, out string token)
     {
         token = null;
+        who = Group(who);
         lock (gate)
         {
             if (Wait(who) is string wait) return wait;

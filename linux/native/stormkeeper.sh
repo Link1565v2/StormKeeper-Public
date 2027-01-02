@@ -119,7 +119,9 @@ plex_start() {
 after_restore() {
     was=$(cat "$folder_was" 2>/dev/null); rm -f -- /run/stormkeeper-plex-folder
     # (Plex's folder is another one now, and StormKeeper's service was only kept from writing in the old one)
-    [ -n "$was" ] && [ "$was" != "$(stat -c %i -- "$(setting PLEX_DATA)" 2>/dev/null)" ] || return 0
+    # (none there at all: the service couldn't start without it, and its page is what says why)
+    is=$(stat -c %i -- "$(setting PLEX_DATA)" 2>/dev/null) || return 0
+    [ -n "$was" ] && [ "$was" != "$is" ] || return 0
     systemctl --no-block try-restart stormkeeper
 }
 

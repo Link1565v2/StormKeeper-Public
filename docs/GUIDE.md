@@ -72,7 +72,7 @@ Off until it's turned on. On Linux and in Docker, you also say [which folders it
   sound track has to be the same, byte for byte, with the HDR details, the right length and in step; and every subtitle,
   font and chapter has to be there (those are counted, not compared). It also has to be safely on the disk, in case the
   power goes. If anything's wrong, the original stays.
-- **Originals** are kept for 7 days in `StormKeeper Originals` at the top of the same drive, or on Linux of the folder you added (so keeping one
+- **Originals** are kept for 7 days, or as many as you choose (up to 90, or 0 for not at all), in `StormKeeper Originals` at the top of the same drive, or on Linux of the folder you added (so keeping one
   is a rename, not a copy; a `.plexignore` there keeps Plex out of it), then deleted. **What's Been
   Done** can put one back until then, and says how many are kept and how much room they take. If the film has been
   renamed, replaced or deleted in the meantime, its original stays 30 days longer, then goes too.
@@ -93,7 +93,8 @@ Off until it's turned on. On Linux and in Docker, you also say [which folders it
 ## Restoring
 
 - **Everything, or the databases.** Pick the backup on the Backups tab, then Restore… (in Docker, it's done [from the setup page](../linux/README.md#restoring)). It's copied beside Plex's folder and checked first, then
-  Plex is closed just for the swap. What was there is kept as `....before-restore-<date>` until you delete it.
+  Plex is closed just for the swap. What was there is kept as `....before-restore-<date>` until you delete it. If the power goes in the
+  middle of the swap, the next start puts back what was there where it can, or says where it is.
 - **Playlists.** Pick a playlist backup on the Backups tab and Restore…, or on Windows, Playlists From Files… for any CSV,
   M3U or M3U8. Tick the ones you want. Songs are found with StormAmp's own matching (file path, then another drive letter,
   then title, artist and length), and you're asked about any it isn't sure of. Each is made as a new playlist, and what's

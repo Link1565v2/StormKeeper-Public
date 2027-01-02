@@ -18,6 +18,12 @@ public static class RestoreJob
     /// <summary>What was there couldn't be put back, so Plex mustn't be started: it'd make an empty library.</summary>
     public class LostException(string message) : BackupException(message);
 
+    /// <summary>On disk while the folders are being swapped, so a power cut in between is put right, or at least said, at the next start.</summary>
+    public class Swapping { public string Target { get; set; } public string Old { get; set; } public string Staging { get; set; } public bool Ran { get; set; } public bool Lost { get; set; } }
+    public const string SwapFile = "restore-swapping.json";
+    /// <summary>Whether something else is doing a restore just now, whose note that is (on Linux, its own service).</summary>
+    public static Func<bool> Elsewhere = () => false;
+
     /// <summary>What's to be swapped. (Where a person has put it on another disk with a link, that's the folder itself.)</summary>
     public static string Target(bool everything) => Os.Behind(everything ? Plex.DataFolder : Plex.Databases);
     public static string Staging(bool everything) => Target(everything) + ".restoring";
@@ -87,6 +93,7 @@ public static class RestoreJob
         try
         {
             KeepPlexPause.Begin();
+            Store.Save(SwapFile, new Swapping { Target = target, Old = old, Staging = staging, Ran = wasRunning });
             Plex.Stop();
             if (Directory.Exists(target)) Move(target, old); else old = null;
             try { Move(staging, target); }
@@ -94,11 +101,13 @@ public static class RestoreJob
             {
                 if (old == null) throw;
                 try { Move(old, target); }
-                catch (Exception back) when (back is IOException or UnauthorizedAccessException)
+                catch (Exception back)
                 {
                     // (Plex started now would find no data folder, and make an empty library)
                     lost = true;
-                    throw new LostException($"The restore stopped part way ({e.Message}), and what was there couldn't be put back ({back.Message}). Nothing is lost: Plex's data is in {old}. Plex has been left stopped. Rename that folder back to {Path.GetFileName(target)} before starting Plex.");
+                    // (the working copy goes now, and that's otherwise what tells that it never took the folder's place)
+                    try { Store.Save(SwapFile, new Swapping { Target = target, Old = old, Staging = staging, Ran = wasRunning, Lost = true }); } catch (Exception no) when (no is IOException or UnauthorizedAccessException) { Log.Write("Restore: " + no.Message); }
+                    throw new LostException($"The restore stopped part way ({e.Message}), and what was there couldn't be put back ({back.Message}). Nothing is lost: Plex's data is in {old}. Plex has been left stopped: don't start it yet. Rename that folder back to {Path.GetFileName(target)} first, or start StormKeeper again, and it tries once more.");
                 }
                 throw;
             }
@@ -115,21 +124,57 @@ public static class RestoreJob
         }
         finally
         {
-            if (wasRunning && !lost) try { Plex.Start(); } catch (Exception e) { warning = "Plex couldn't be started again: " + e.Message; }
-            KeepPlexPause.End();
+            // (lost: Keep Plex Running stays paused too, and the note stays for the next start)
+            if (!lost)
+            {
+                if (wasRunning) try { Plex.Start(); } catch (Exception e) { warning = "Plex couldn't be started again: " + e.Message; }
+                KeepPlexPause.End();
+                Forget();
+            }
         }
         return new Result(old, warning);
     }
 
+    static void Forget() { try { File.Delete(Store.PathOf(SwapFile)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("Restore: its note couldn't be cleared: " + e.Message); } }
+
+    /// <summary>At the start: a swap that was cut short. What there is to say about it, or null; and whether Plex mustn't be started yet.</summary>
+    public static (string said, bool lost) Resume()
+    {
+        if (!File.Exists(Store.PathOf(SwapFile)) || Elsewhere()) return (null, false);
+        var n = Store.Load<Swapping>(SwapFile);
+        string said = null;
+        if (n.Target != null)
+        {
+            const string Short = "A restore was cut short while the folders were being swapped";
+            bool there = Directory.Exists(n.Target), old = n.Old != null && Directory.Exists(n.Old), copy = Directory.Exists(n.Staging);
+            if (!there && !old && !Directory.Exists(Path.GetDirectoryName(n.Target))) return ($"{Short}, and {Path.GetDirectoryName(n.Target)} isn't there now. Is its drive attached? Start StormKeeper again once it is.", true);
+            if (!there && old)
+            {
+                try { Move(n.Old, n.Target); said = $"{Short}, so what was there before has been put back. Nothing was restored."; }
+                catch (BackupException e) { return ($"{Short}, and what was there couldn't be put back ({e.Message}). Nothing is lost: Plex's data is in {n.Old}. Rename that folder back to {Path.GetFileName(n.Target)} before starting Plex.", true); }
+            }
+            // (the copy never took its place, so what's there now was made by Plex since)
+            else if (old && (copy || n.Lost)) said = $"{Short}, and Plex has made a new, empty folder since. Nothing is lost: Plex's data is in {n.Old}. To have it back, close Plex, rename {n.Target} to something else, then rename that folder to {Path.GetFileName(n.Target)}.";
+            else if (old) said = $"A restore was cut short just after the folders were swapped. The backup is in place, but Plex's settings may not be: if anything's wrong, restore it again. What was there before is kept in {n.Old}.";
+            if (copy) try { Directory.Delete(n.Staging, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write($"The restore's working copy couldn't be cleared: {n.Staging}: {e.Message}"); }
+        }
+        if (n.Ran) try { Plex.Start(); } catch (Exception e) { Log.Write("Plex had been stopped for a restore that was cut short, and couldn't be started again: " + e.Message); }
+        Forget();
+        return (said, false);
+    }
+
+    /// <summary>How long something's waited for that has a folder in use. (Changed only by the tests.)</summary>
+    public static TimeSpan Patience = TimeSpan.FromSeconds(30);
+
     /// <summary>Something may still have a file open for a moment after Plex goes (StormAmp reading the library, say).</summary>
     static void Move(string from, string to)
     {
-        for (int i = 0; ; i++)
+        for (var until = DateTime.UtcNow + Patience; ;)
         {
             try { Directory.Move(from, to); return; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                if (i == 60) throw new BackupException($"{from} is in use by another program, so it couldn't be swapped: {e.Message}");
+                if (DateTime.UtcNow >= until) throw new BackupException($"{from} is in use by another program, so it couldn't be swapped: {e.Message}");
                 Thread.Sleep(500);
             }
         }
