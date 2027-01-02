@@ -70,6 +70,18 @@ static partial class Tests
             Store.Save(Restoring.WantedFile, new Restoring.Wanted { Id = "y", Name = dbs }); Restoring.Step("restore-copy"); Restoring.Step("restore-end"); r = Store.Load<Restoring.Doing>(Restoring.StateFile);
             Check("one that Plex couldn't be stopped for changes nothing, and is cleared away", r.Finished && !r.Good && Says() == "new" && r.Text.Contains("couldn't be stopped") && !Beside(Plex.Databases).Any(x => x.EndsWith(".restoring")), r.Text);
 
+            // ---- ended between the two renames: by something that left the service to tidy, or by a power cut
+            void Half()
+            {
+                Store.Save(Restoring.WantedFile, new Restoring.Wanted { Id = "z", Name = dbs }); Restoring.Step("restore-copy");
+                string at = RestoreJob.Target(false), old = at + ".before-restore-270101-000000";
+                Store.Save(RestoreJob.SwapFile, new RestoreJob.Swapping { Target = at, Old = old, Staging = RestoreJob.Staging(false) }); Directory.Move(at, old);
+            }
+            Newer(); Half(); Restoring.Step("restore-end"); r = Store.Load<Restoring.Doing>(Restoring.StateFile);
+            Check("ended between the two renames: the service puts back what was there, and says so", r.Finished && !r.Good && Says() == "new" && r.Text.Contains("has been put back") && !r.Text.Contains("Nothing was changed") && !Beside(Plex.Databases).Any(x => x.EndsWith("270101-000000") || x.EndsWith(".restoring")) && !File.Exists(Store.PathOf(RestoreJob.SwapFile)), r.Text);
+            Half(); AtStart();
+            Check("...a power cut there: StormKeeper does, where it may, at its next start", Says() == "new" && !Beside(Plex.Databases).Any(x => x.EndsWith("270101-000000") || x.EndsWith(".restoring")));
+
             Console.WriteLine("  while something has the database open");
             using (var hold = Process.Start(new ProcessStartInfo("python3", new[] { "-c", "import sqlite3,sys\nc=sqlite3.connect(sys.argv[1]);c.execute('select * from t').fetchall();print('open',flush=True);sys.stdin.read()", Path.Combine(Plex.Databases, Plex.LibraryDb) }) { RedirectStandardOutput = true, RedirectStandardInput = true }))
             {
@@ -91,6 +103,23 @@ static partial class Tests
             PlaylistsBack(Path.Combine(root, "lists"));
         }
         finally { (Env.Data, Env.PlexData, Env.PlexUrl) = was; Environment.SetEnvironmentVariable("STORMKEEPER_CONTAINER", container); }
+    }
+
+    /// <summary>StormKeeper started again with a restore nobody was told the end of: that's said, and the usual clearing up isn't skipped for it.</summary>
+    static void AtStart()
+    {
+        var (at, runner) = (Restoring.AtWork, new Runner());
+        try
+        {
+            Restoring.AtWork = () => false;
+            var s = Store.Load<Restoring.Doing>(Restoring.StateFile); s.Finished = true; s.Text = "It ended."; Store.Save(Restoring.StateFile, s);
+            string left = Store.PathOf("stereo-hash-test.txt"), text = null; File.WriteAllText(left, "");
+            var done = new ManualResetEvent(false);
+            Restoring.Start(runner, null, (t, g) => { text = t; done.Set(); });
+            Check("a restore that ended unsaid is said at the next start, and the clearing up is done too", done.WaitOne(60_000) && text.StartsWith("It ended.") && text.Contains("has been put back") && !File.Exists(left), text);
+            for (int i = 0; i < 100 && runner.Busy != null; i++) Thread.Sleep(50);
+        }
+        finally { Restoring.AtWork = at; }
     }
 
     /// <summary>StormKeeper's side: what it says when the service does its work, and when it never begins.</summary>
